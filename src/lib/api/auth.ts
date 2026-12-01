@@ -1,9 +1,12 @@
-import { request, authedRequest } from "../http"
+import { authedRequest, request } from "../http"
 import type {
+  AuthResponse,
+  ChangePasswordInput,
+  ConfirmResetInput,
+  ConfirmResetResponse,
   LoginInput,
   ResetPasswordInput,
-  ChangePasswordInput,
-  AuthResponse,
+  ResetPasswordResponse,
 } from "../types/auth"
 
 export const authApi = {
@@ -18,8 +21,21 @@ export const authApi = {
     await authedRequest("/v1/auth/logout", { method: "POST" })
   },
 
-  resetPassword: async (data: ResetPasswordInput): Promise<void> => {
-    await request("/v1/auth/reset-password", {
+  /** Emails a 6-digit reset code (valid 5 minutes, dead after 3 wrong tries). */
+  resetPassword: async (
+    data: ResetPasswordInput,
+  ): Promise<ResetPasswordResponse> => {
+    return request<ResetPasswordResponse>("/v1/auth/reset-password", {
+      method: "POST",
+      body: data,
+    })
+  },
+
+  /** 400 `Invalid OTP` / `Too many attempts` on a bad code. */
+  confirmReset: async (
+    data: ConfirmResetInput,
+  ): Promise<ConfirmResetResponse> => {
+    return request<ConfirmResetResponse>("/v1/auth/confirm-reset", {
       method: "POST",
       body: data,
     })
