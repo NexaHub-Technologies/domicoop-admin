@@ -7,7 +7,7 @@ import {
   useCallback,
 } from "react"
 import { notificationsApi } from "../lib/api/notifications"
-import { session } from "../lib/session"
+import { getFreshToken } from "../lib/http"
 import { NotificationSocket, type NotificationFrame } from "../lib/ws"
 import { useAuth } from "./auth-provider"
 
@@ -47,7 +47,9 @@ export function NotificationsProvider({
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return
     try {
-      const res = await notificationsApi.getMyNotifications({ limit: MAX_ITEMS })
+      const res = await notificationsApi.getMyNotifications({
+        limit: MAX_ITEMS,
+      })
       setNotifications(
         res.data.map((n) => ({
           id: n.id,
@@ -57,9 +59,11 @@ export function NotificationsProvider({
           read: n.read,
           created_at: n.created_at,
           action: null,
-        })),
+        }))
       )
-      setUnreadCount(res.meta?.unread_count ?? res.data.filter((n) => !n.read).length)
+      setUnreadCount(
+        res.meta?.unread_count ?? res.data.filter((n) => !n.read).length
+      )
     } catch {
       // inbox is best-effort; live frames still work
     }
@@ -100,13 +104,17 @@ export function NotificationsProvider({
             action: frame.action ?? null,
           },
           ...prev,
-        ].slice(0, MAX_ITEMS),
+        ].slice(0, MAX_ITEMS)
       )
       setUnreadCount((c) => c + 1)
     }
 
-    const socket = new NotificationSocket(() => session.getToken(), {
+    // getFreshToken refreshes a near-expired token before each (re)connect.
+    // Frames sent while the socket was down are lost, so every (re)connect
+    // re-reads the inbox and unread count.
+    const socket = new NotificationSocket(getFreshToken, {
       onNotification,
+      onConnected: () => void refresh(),
     })
     socketRef.current = socket
     void socket.connect()
@@ -130,7 +138,7 @@ export function useNotifications() {
   const ctx = useContext(NotificationsContext)
   if (ctx === undefined) {
     throw new Error(
-      "useNotifications must be used within a NotificationsProvider",
+      "useNotifications must be used within a NotificationsProvider"
     )
   }
   return ctx
