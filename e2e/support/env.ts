@@ -24,7 +24,7 @@ export function e2ePassword(): string {
   const pw = process.env.E2E_PASSWORD
   if (!pw || pw.length < 8) {
     throw new Error(
-      "E2E_PASSWORD is missing or shorter than 8 characters. Set it in e2e/.env.",
+      "E2E_PASSWORD is missing or shorter than 8 characters. Set it in e2e/.env."
     )
   }
   return pw
@@ -50,13 +50,13 @@ function parseEnvFile(path: string): Record<string, string> {
 export function serverE2eEnv(): Record<string, string> {
   if (!existsSync(SERVER_E2E_ENV)) {
     throw new Error(
-      `${SERVER_E2E_ENV} is missing. In ../domicoop-server run: neon env pull --branch e2e --file .env.e2e`,
+      `${SERVER_E2E_ENV} is missing. In ../domicoop-server run: neon env pull --branch e2e --file .env.e2e`
     )
   }
   const env = parseEnvFile(SERVER_E2E_ENV)
   if (env.NEON_BRANCH !== "e2e") {
     throw new Error(
-      `${SERVER_E2E_ENV} has NEON_BRANCH=${env.NEON_BRANCH ?? "(unset)"}; refusing to touch any branch but e2e.`,
+      `${SERVER_E2E_ENV} has NEON_BRANCH=${env.NEON_BRANCH ?? "(unset)"}; refusing to touch any branch but e2e.`
     )
   }
   return env

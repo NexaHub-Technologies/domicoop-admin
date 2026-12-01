@@ -27,7 +27,10 @@ export async function clearAuthRateLimits(): Promise<void> {
  * Plant a known reset code for `email`, replacing whatever was emailed.
  * Mirrors the recipe in docs/neon-migration.md (Testing against Neon dev).
  */
-export async function plantResetCode(email: string, code: string): Promise<void> {
+export async function plantResetCode(
+  email: string,
+  code: string
+): Promise<void> {
   const sql = db()
   const identifier = `forget-password-otp-${email}`
   await sql.begin(async (tx) => {
@@ -43,7 +46,7 @@ export async function plantResetCode(email: string, code: string): Promise<void>
 }
 
 export async function profileIdByEmail(email: string): Promise<string> {
-  const [row] = await db()<{ id: string }[]>`
+  const [row] = await db()<Array<{ id: string }>>`
     SELECT id FROM profiles WHERE email = ${email}`
   if (!row) throw new Error(`No profile for ${email}`)
   return row.id

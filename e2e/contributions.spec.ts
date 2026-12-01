@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs"
-import type { Page } from "@playwright/test"
 import { api, apiLogin } from "./support/api"
 import { db, profileIdByEmail } from "./support/db"
 import { ACCOUNTS } from "./support/env"
 import { SECRETARY_STATE, expect, test } from "./support/fixtures"
+import type { Page } from "@playwright/test"
 
 test.use({ storageState: SECRETARY_STATE })
 
@@ -17,14 +17,17 @@ async function unreadCount(page: Page): Promise<number> {
 }
 
 async function contributionStatus(id: string): Promise<string> {
-  const [row] = await db()<{ payment_status: string }[]>`
+  const [row] = await db()<Array<{ payment_status: string }>>`
     SELECT payment_status FROM contributions WHERE id = ${id}`
   return row.payment_status
 }
 
-async function memberContributionId(status: string, year: number): Promise<string> {
+async function memberContributionId(
+  status: string,
+  year: number
+): Promise<string> {
   const memberId = await profileIdByEmail(ACCOUNTS.member.email)
-  const [row] = await db()<{ id: string }[]>`
+  const [row] = await db()<Array<{ id: string }>>`
     SELECT id FROM contributions
      WHERE member_id = ${memberId} AND payment_status = ${status} AND year = ${year}
      ORDER BY created_at LIMIT 1`
@@ -32,7 +35,9 @@ async function memberContributionId(status: string, year: number): Promise<strin
   return row.id
 }
 
-test("C1 a verified payment reaches the bell live and lists as success", async ({ page }) => {
+test("C1 a verified payment reaches the bell live and lists as success", async ({
+  page,
+}) => {
   await page.goto("/dashboard")
   const bell = page.getByRole("button", { name: /^Notifications, \d+ unread$/ })
   await expect(bell).toBeVisible()
@@ -43,27 +48,32 @@ test("C1 a verified payment reaches the bell live and lists as success", async (
   const member = await apiLogin(ACCOUNTS.member.email)
   const year = new Date().getFullYear()
   const month = `${year}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
-  const verified = await api<{ verified: boolean; contribution: { id: string } }>(
-    "/v1/contributions/verify",
-    {
-      method: "POST",
-      token: member.access_token,
-      body: { reference: `E2E-CHARGE-500000-${Date.now()}`, year, month },
-    },
-  )
+  const verified = await api<{
+    verified: boolean
+    contribution: { id: string }
+  }>("/v1/contributions/verify", {
+    method: "POST",
+    token: member.access_token,
+    body: { reference: `E2E-CHARGE-500000-${Date.now()}`, year, month },
+  })
   expect(verified.status, JSON.stringify(verified.body)).toBe(200)
   expect(verified.body.verified).toBe(true)
 
   // No reload: the notification arrives over the socket.
   await expect.poll(() => unreadCount(page)).toBeGreaterThan(before)
 
-  await page.getByRole("link", { name: "Contributions" }).first().click()
-  const row = page.getByTestId(`contribution-row-${verified.body.contribution.id}`)
+  // A fresh load: the dashboard may already hold a cached contributions page.
+  await page.goto("/contributions")
+  const row = page.getByTestId(
+    `contribution-row-${verified.body.contribution.id}`
+  )
   await expect(row).toContainText(ACCOUNTS.member.name)
   await expect(row).toContainText("success")
 })
 
-test("C2 searching a member lists only their contributions", async ({ page }) => {
+test("C2 searching a member lists only their contributions", async ({
+  page,
+}) => {
   await page.goto("/contributions")
   await expect(rows(page).first()).toBeVisible()
   await page.getByLabel("Search member").fill(ACCOUNTS.member.name)
@@ -96,7 +106,9 @@ test("C4 a successful contribution is marked failed", async ({ page }) => {
   await setStatus(page, id, "failed")
 })
 
-test("C5 the status and year filters show only matching rows", async ({ page }) => {
+test("C5 the status and year filters show only matching rows", async ({
+  page,
+}) => {
   await page.goto("/contributions")
   await expect(rows(page).first()).toBeVisible()
 
@@ -106,7 +118,7 @@ test("C5 the status and year filters show only matching rows", async ({ page }) 
     await expect(rows(page).first()).toBeVisible()
     // Status column is the fifth cell.
     const statuses = await rows(page).evaluateAll((trs) =>
-      trs.map((tr) => tr.querySelectorAll("td")[4]?.textContent?.trim() ?? ""),
+      trs.map((tr) => tr.querySelectorAll("td")[4]?.textContent?.trim() ?? "")
     )
     expect(statuses.length).toBeGreaterThan(0)
     for (const s of statuses) expect(s.toLowerCase()).toBe(status)
@@ -118,13 +130,15 @@ test("C5 the status and year filters show only matching rows", async ({ page }) 
   await expect(rows(page).first()).toBeVisible()
   // Period column reads "<YYYY-MM> <year>".
   const periods = await rows(page).evaluateAll((trs) =>
-    trs.map((tr) => tr.querySelectorAll("td")[2]?.textContent?.trim() ?? ""),
+    trs.map((tr) => tr.querySelectorAll("td")[2]?.textContent?.trim() ?? "")
   )
   expect(periods.length).toBeGreaterThan(0)
   for (const p of periods) expect(p.endsWith(` ${lastYear}`)).toBe(true)
 })
 
-test("C6 Export Report downloads the member's rows as CSV", async ({ page }) => {
+test("C6 Export Report downloads the member's rows as CSV", async ({
+  page,
+}) => {
   await page.goto("/contributions")
   await expect(rows(page).first()).toBeVisible()
   const download = page.waitForEvent("download")

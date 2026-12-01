@@ -9,12 +9,14 @@ export interface ApiResult<T = unknown> {
 /** Call the API server directly. Plain-text error bodies come back as strings. */
 export async function api<T = unknown>(
   path: string,
-  init: { method?: string; token?: string; body?: unknown } = {},
+  init: { method?: string; token?: string; body?: unknown } = {}
 ): Promise<ApiResult<T>> {
   const res = await fetch(`${API_URL}${path}`, {
     method: init.method ?? "GET",
     headers: {
-      ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(init.body !== undefined
+        ? { "content-type": "application/json" }
+        : {}),
       ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -36,19 +38,27 @@ export interface Session {
 }
 
 /** Sign in through the API (not the UI). Clears the auth rate limit first. */
-export async function apiLogin(email: string, password = e2ePassword()): Promise<Session> {
+export async function apiLogin(
+  email: string,
+  password = e2ePassword()
+): Promise<Session> {
   await clearAuthRateLimits()
   const res = await api<Session>("/v1/auth/login", {
     method: "POST",
     body: { email, password },
   })
   if (res.status !== 200) {
-    throw new Error(`Login for ${email} failed: ${res.status} ${JSON.stringify(res.body)}`)
+    throw new Error(
+      `Login for ${email} failed: ${res.status} ${JSON.stringify(res.body)}`
+    )
   }
   return res.body
 }
 
-export async function stub<T = unknown>(path: string, method = "GET"): Promise<T> {
+export async function stub<T = unknown>(
+  path: string,
+  method = "GET"
+): Promise<T> {
   const res = await fetch(`${STUB_URL}${path}`, { method })
   return (await res.json()) as T
 }

@@ -47,11 +47,13 @@ async function proxy(req, res, raw) {
     const upstream = await fetch(`${UPSTREAM}${req.url}`, {
       method: req.method,
       headers,
-      body: raw && req.method !== "GET" && req.method !== "HEAD" ? raw : undefined,
+      body:
+        raw && req.method !== "GET" && req.method !== "HEAD" ? raw : undefined,
     })
     const text = await upstream.text()
     res.writeHead(upstream.status, {
-      "content-type": upstream.headers.get("content-type") ?? "application/json",
+      "content-type":
+        upstream.headers.get("content-type") ?? "application/json",
     })
     res.end(text)
   } catch (err) {
@@ -100,7 +102,7 @@ const server = createServer(async (req, res) => {
         paidAt: now,
         created_at: now,
         createdAt: now,
-      }),
+      })
     )
   }
 
@@ -111,12 +113,16 @@ const server = createServer(async (req, res) => {
       ok("Account number resolved", {
         account_name: "E2E MEMBER",
         account_number: url.searchParams.get("account_number"),
-      }),
+      })
     )
   }
 
   if (path === "/transferrecipient" && method === "POST") {
-    return send(res, 200, ok("Transfer recipient created", { recipient_code: "RCP_e2e" }))
+    return send(
+      res,
+      200,
+      ok("Transfer recipient created", { recipient_code: "RCP_e2e" })
+    )
   }
 
   if (path === "/transfer" && method === "POST") {
@@ -132,7 +138,11 @@ const server = createServer(async (req, res) => {
       amount: body?.amount,
     }
     transfers.set(transfer.reference, transfer)
-    return send(res, 200, ok("Transfer requires OTP to continue", { ...transfer }))
+    return send(
+      res,
+      200,
+      ok("Transfer requires OTP to continue", { ...transfer })
+    )
   }
 
   if (path === "/transfer/finalize_transfer" && method === "POST") {
@@ -146,7 +156,7 @@ const server = createServer(async (req, res) => {
       ok("Transfer has been queued", {
         status: "success",
         transfer_code: body?.transfer_code,
-      }),
+      })
     )
   }
 

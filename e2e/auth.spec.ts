@@ -10,7 +10,9 @@ const TOO_MANY_COPY = "Too many wrong codes. Send a new code to try again."
 test("L1 an officer signs in", async ({ page }) => {
   await signInThroughUi(page, ACCOUNTS.secretary.email, e2ePassword())
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByText(ACCOUNTS.secretary.name, { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(ACCOUNTS.secretary.name, { exact: true })
+  ).toBeVisible()
 })
 
 test("L2 a wrong password shows the first sign-in hint", async ({ page }) => {
@@ -27,7 +29,7 @@ test("L2 a wrong password shows the first sign-in hint", async ({ page }) => {
 test("L3 a member is refused admin access", async ({ page }) => {
   await signInThroughUi(page, ACCOUNTS.member.email, e2ePassword())
   await expect(page.getByRole("alert")).toContainText(
-    "This account does not have admin access.",
+    "This account does not have admin access."
   )
   await expect(page).toHaveURL(/\/login/)
   const tokens = await storedTokens(page)
@@ -40,17 +42,23 @@ test("L4 a signed-out visitor is sent to login", async ({ page }) => {
   await expect(page).toHaveURL(/\/login/)
 })
 
-test("L5 an admin resets their password with an emailed code", async ({ page }) => {
+test("L5 an admin resets their password with an emailed code", async ({
+  page,
+}) => {
   const email = ACCOUNTS.reset.email
   const confirm = () =>
     page.waitForResponse(
-      (r) => r.url().endsWith("/v1/auth/confirm-reset") && r.request().method() === "POST",
+      (r) =>
+        r.url().endsWith("/v1/auth/confirm-reset") &&
+        r.request().method() === "POST"
     )
 
   await page.goto("/forgot-password")
   await page.getByLabel("Email").fill(email)
   await page.getByRole("button", { name: "Send reset code" }).click()
-  await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Enter your code" })
+  ).toBeVisible()
   await expect(page.getByText(email)).toBeVisible()
 
   // Replace the emailed code with a known one.
@@ -80,7 +88,9 @@ test("L5 an admin resets their password with an emailed code", async ({ page }) 
 
   // 3. Send a new code, then plant a known one again.
   await page.getByRole("button", { name: "Send a new code" }).click()
-  await expect(page.getByRole("status")).toContainText("A new code is on its way")
+  await expect(page.getByRole("status")).toContainText(
+    "A new code is on its way"
+  )
   await plantResetCode(email, "565656")
 
   // 4. Set the password, then sign in with it.
@@ -90,7 +100,7 @@ test("L5 an admin resets their password with an emailed code", async ({ page }) 
   expect((await res).status()).toBe(200)
   await expect(page).toHaveURL(/\/login\?reset=true/)
   await expect(page.getByRole("status")).toHaveText(
-    "Password set. Sign in with your new password.",
+    "Password set. Sign in with your new password."
   )
 
   await page.getByLabel("Email").fill(email)
@@ -101,13 +111,19 @@ test("L5 an admin resets their password with an emailed code", async ({ page }) 
 
 // L6 and L7 use their own sign-in (not a saved officer session): L7's sign-out
 // ends the account's sessions on every device.
-test("L6 an invalid access token is refreshed transparently", async ({ page }) => {
+test("L6 an invalid access token is refreshed transparently", async ({
+  page,
+}) => {
   await signInThroughUi(page, ACCOUNTS.reset.email, e2ePassword())
   await expect(page).toHaveURL(/\/dashboard$/)
 
-  await page.evaluate(() => localStorage.setItem("domicoop_access_token", "garbage"))
+  await page.evaluate(() =>
+    localStorage.setItem("domicoop_access_token", "garbage")
+  )
   await page.goto("/members")
-  await expect(page.getByRole("heading", { name: "Member Management" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Member Management" })
+  ).toBeVisible()
   await expect(page.getByTestId(/^member-row-/).first()).toBeVisible()
 
   await expect

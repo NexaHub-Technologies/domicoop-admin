@@ -120,7 +120,10 @@ export function DataTable<T extends { id: string }>({
       // TanStack defaults to 10 rows. Server-paged callers hand over a whole
       // page (25 rows), so give them a page size that never truncates it.
       initialState: {
-        pagination: { pageIndex: 0, pageSize: pageSize ?? Number.MAX_SAFE_INTEGER },
+        pagination: {
+          pageIndex: 0,
+          pageSize: pageSize ?? Number.MAX_SAFE_INTEGER,
+        },
       },
     } as any,
     (state: any) => ({ pagination: state.pagination })

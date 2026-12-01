@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test"
 import { TINY_PNG, api, apiLogin, stub } from "./support/api"
 import { db, profileIdByEmail } from "./support/db"
 import { ACCOUNTS } from "./support/env"
@@ -9,6 +8,7 @@ import {
   storedTokens,
   test,
 } from "./support/fixtures"
+import type { Page } from "@playwright/test"
 
 test.describe.configure({ mode: "serial" })
 test.use({ storageState: SECRETARY_STATE })
@@ -28,7 +28,11 @@ let loanId = ""
 
 async function loanRow(id: string) {
   const [row] = await db()<
-    { status: string; disbursed_at: Date | null; admin_notes: string | null }[]
+    Array<{
+      status: string
+      disbursed_at: Date | null
+      admin_notes: string | null
+    }>
   >`SELECT status, disbursed_at, admin_notes FROM loans WHERE id = ${id}`
   return row
 }
@@ -39,7 +43,10 @@ async function openLoans(page: Page) {
 }
 
 async function openReview(page: Page, id: string) {
-  await page.getByTestId(`loan-row-${id}`).getByRole("button", { name: "Review" }).click()
+  await page
+    .getByTestId(`loan-row-${id}`)
+    .getByRole("button", { name: "Review" })
+    .click()
   const dialog = page.getByRole("dialog", { name: /^Loan Application/ })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByText("Part C — Officer sign-off")).toBeVisible()
@@ -48,7 +55,7 @@ async function openReview(page: Page, id: string) {
 
 async function insertLoan(status: "approved" | "pending"): Promise<string> {
   const memberId = await profileIdByEmail(ACCOUNTS.member.email)
-  const [row] = await db()<{ id: string }[]>`
+  const [row] = await db()<Array<{ id: string }>>`
     INSERT INTO loans ${db()({
       member_id: memberId,
       amount_requested: 20_000,
@@ -94,7 +101,9 @@ test("N1 a member's application shows Parts A and B with loadable signatures", a
   const dialog = await openReview(page, loanId)
   await expect(dialog.getByText("₦50,000").first()).toBeVisible()
   await expect(dialog.getByText(PURPOSE)).toBeVisible()
-  await expect(dialog.getByText(ACCOUNTS.member.bank_name).first()).toBeVisible()
+  await expect(
+    dialog.getByText(ACCOUNTS.member.bank_name).first()
+  ).toBeVisible()
   await expect(dialog.getByText("Part B — Guarantors (3/3)")).toBeVisible()
   for (const g of GUARANTORS) {
     await expect(dialog.getByText(g.full_name)).toBeVisible()
@@ -105,7 +114,9 @@ test("N1 a member's application shows Parts A and B with loadable signatures", a
   await expect(images).toHaveCount(3)
   for (const img of await images.all()) {
     await expect
-      .poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
+      .poll(() =>
+        img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)
+      )
       .toBeGreaterThan(0)
   }
 })
@@ -115,7 +126,9 @@ test("N2 the loan is moved to under review", async ({ page }) => {
   const dialog = await openReview(page, loanId)
   await dialog.getByRole("button", { name: "Mark under review" }).click()
   await expect(page.getByText("Loan under review.")).toBeVisible()
-  await expect.poll(async () => (await loanRow(loanId)).status).toBe("under_review")
+  await expect
+    .poll(async () => (await loanRow(loanId)).status)
+    .toBe("under_review")
 })
 
 test("N3 the secretary signs and proposes terms", async ({ page }) => {
@@ -125,12 +138,15 @@ test("N3 the secretary signs and proposes terms", async ({ page }) => {
   const rate = dialog.getByLabel("Interest Rate (%)")
   if ((await rate.inputValue()) === "") await rate.fill("5")
   await dialog.getByRole("button", { name: "Sign & propose terms" }).click()
-  await expect(page.getByText("Signed. Awaiting the president's signature.")).toBeVisible()
+  await expect(
+    page.getByText("Signed. Awaiting the president's signature.")
+  ).toBeVisible()
 
   await expect
     .poll(
       async () =>
-        (await db()`SELECT 1 FROM loan_approvals WHERE loan_id = ${loanId}`).length,
+        (await db()`SELECT 1 FROM loan_approvals WHERE loan_id = ${loanId}`)
+          .length
     )
     .toBe(1)
 })
@@ -138,22 +154,36 @@ test("N3 the secretary signs and proposes terms", async ({ page }) => {
 test("N4 the secretary cannot sign twice", async ({ page }) => {
   await openLoans(page)
   const dialog = await openReview(page, loanId)
-  await expect(dialog.getByRole("button", { name: "You have signed" })).toBeDisabled()
+  await expect(
+    dialog.getByRole("button", { name: "You have signed" })
+  ).toBeDisabled()
 
   // The button is disabled, so prove the server refuses too, with the
   // secretary's own session.
   const { access } = await storedTokens(page)
-  const res = await api<{ error: string; reason: string }>(`/v1/loans/${loanId}/sign`, {
-    method: "POST",
-    token: access!,
-    body: { action: "approve" },
-  })
+  const res = await api<{ error: string; reason: string }>(
+    `/v1/loans/${loanId}/sign`,
+    {
+      method: "POST",
+      token: access!,
+      // With terms, so the server gets past "the first signer sets the terms".
+      body: {
+        action: "approve",
+        amount_approved: AMOUNT,
+        interest_rate: 5,
+        tenure_months: TENURE,
+      },
+    }
+  )
   expect(res.status).toBe(409)
   expect(res.body.reason).toBe("already_signed")
   expect(res.body.error).toBe("The secretary has already signed this loan.")
 })
 
-test("N5 the president countersigns and the loan is approved", async ({ browser, page }) => {
+test("N5 the president countersigns and the loan is approved", async ({
+  browser,
+  page,
+}) => {
   const president = await browser.newContext({ storageState: PRESIDENT_STATE })
   const pp = await president.newPage()
   await openLoans(pp)
@@ -166,12 +196,15 @@ test("N5 the president countersigns and the loan is approved", async ({ browser,
   await expect.poll(async () => (await loanRow(loanId)).status).toBe("approved")
 
   // One month of grace, then tenure - 1 installments.
-  const [{ count }] = await db()<{ count: number }[]>`
+  const [{ count }] = await db()<Array<{ count: number }>>`
     SELECT count(*)::int AS count FROM loan_installments WHERE loan_id = ${loanId}`
   expect(count).toBe(TENURE - 1)
 
   await openLoans(page)
-  await page.getByTestId(`loan-row-${loanId}`).getByRole("button", { name: "View" }).click()
+  await page
+    .getByTestId(`loan-row-${loanId}`)
+    .getByRole("button", { name: "View" })
+    .click()
   await expect(page.getByText(`Repayments (${TENURE - 1})`)).toBeVisible()
   await page.keyboard.press("Escape")
 
@@ -183,7 +216,9 @@ test("N5 the president countersigns and the loan is approved", async ({ browser,
   expect(detail.body.bond_url).toBeTruthy()
   const pdf = await fetch(detail.body.bond_url!)
   expect(pdf.status).toBe(200)
-  const head = Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString("latin1")
+  const head = Buffer.from(await pdf.arrayBuffer())
+    .subarray(0, 5)
+    .toString("latin1")
   expect(head).toBe("%PDF-")
 })
 
@@ -210,26 +245,35 @@ test("N6 disbursement goes through the OTP prompt", async ({ page }) => {
   await expect(page.getByText("Loan disbursed successfully.")).toBeVisible()
   await expect(otp).toBeHidden()
 
-  await expect.poll(async () => (await loanRow(loanId)).status).toBe("disbursed")
+  await expect
+    .poll(async () => (await loanRow(loanId)).status)
+    .toBe("disbursed")
   expect((await loanRow(loanId)).disbursed_at).not.toBeNull()
 
-  const calls = await stub<Array<{ method: string; path: string }>>("/__e2e/calls")
+  const calls =
+    await stub<Array<{ method: string; path: string }>>("/__e2e/calls")
   const paths = calls.filter((c) => c.method === "POST").map((c) => c.path)
   expect(paths).toContain("/transferrecipient")
   expect(paths).toContain("/transfer")
   expect(paths).toContain("/transfer/finalize_transfer")
 })
 
-test("N7 a rejected transfer marks the loan disbursement_failed", async ({ page }) => {
+test("N7 a rejected transfer marks the loan disbursement_failed", async ({
+  page,
+}) => {
   const id = await insertLoan("approved")
   await stub("/__e2e/fail-next-transfer", "POST")
   await openLoans(page)
   const row = page.getByTestId(`loan-row-${id}`)
   await row.getByRole("button", { name: "Disburse" }).click()
-  await expect(page.getByText(/e2e: bank rejected|Disbursement failed/)).toBeVisible()
+  await expect(
+    page.getByText(/e2e: bank rejected|Disbursement failed/)
+  ).toBeVisible()
   await expect(row).toContainText("disbursement failed")
   await expect(row.getByRole("button", { name: "Disburse" })).toBeVisible()
-  await expect.poll(async () => (await loanRow(id)).status).toBe("disbursement_failed")
+  await expect
+    .poll(async () => (await loanRow(id)).status)
+    .toBe("disbursement_failed")
 })
 
 test("N8 a pending loan is rejected with notes", async ({ page }) => {

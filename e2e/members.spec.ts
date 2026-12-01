@@ -1,14 +1,20 @@
-import type { Page } from "@playwright/test"
 import { api, apiLogin } from "./support/api"
 import { db, profileIdByEmail } from "./support/db"
 import { ACCOUNTS } from "./support/env"
 import { SECRETARY_STATE, expect, test } from "./support/fixtures"
+import type { Page } from "@playwright/test"
 
 test.use({ storageState: SECRETARY_STATE })
 
 async function profile(email: string) {
   const [row] = await db()<
-    { id: string; status: string; member_no: string | null; phone: string; address: string }[]
+    Array<{
+      id: string
+      status: string
+      member_no: string | null
+      phone: string
+      address: string
+    }>
   >`SELECT id, status, member_no, phone, address FROM profiles WHERE email = ${email}`
   return row
 }
@@ -18,7 +24,10 @@ async function openMembers(page: Page) {
   await expect(page.getByTestId(/^member-row-/).first()).toBeVisible()
 }
 
-async function editMember(page: Page, data: { status?: string; memberNo?: string }) {
+async function editMember(
+  page: Page,
+  data: { status?: string; memberNo?: string }
+) {
   const name = ACCOUNTS.member.name
   await page.getByRole("button", { name: `Edit ${name}` }).click()
   const dialog = page.getByRole("dialog", { name: `Edit ${name}` })
@@ -38,7 +47,9 @@ test("P1 a pending applicant is approved", async ({ page }) => {
   await row.getByRole("button", { name: "Approve member" }).click()
   await expect(page.getByText(/Member approved/)).toBeVisible()
   await expect(row).toContainText("active")
-  await expect.poll(async () => (await profile(ACCOUNTS.pending.email)).status).toBe("active")
+  await expect
+    .poll(async () => (await profile(ACCOUNTS.pending.email)).status)
+    .toBe("active")
 
   await page.getByRole("button", { name: "Pending", exact: true }).click()
   await expect(page.getByTestId(`member-row-${id}`)).toHaveCount(0)
@@ -51,14 +62,18 @@ test("P2 an admin sets a member number", async ({ page }) => {
   await editMember(page, { memberNo })
 
   await expect(page.getByTestId(`member-row-${id}`)).toContainText(memberNo)
-  await expect.poll(async () => (await profile(ACCOUNTS.member.email)).member_no).toBe(memberNo)
+  await expect
+    .poll(async () => (await profile(ACCOUNTS.member.email)).member_no)
+    .toBe(memberNo)
 
   await page.getByRole("link", { name: `View ${ACCOUNTS.member.name}` }).click()
   await expect(page).toHaveURL(new RegExp(`/members/${id}$`))
   await expect(page.getByText(memberNo)).toBeVisible()
 })
 
-test("P3 a suspended member cannot contribute until reactivated", async ({ page }) => {
+test("P3 a suspended member cannot contribute until reactivated", async ({
+  page,
+}) => {
   const now = new Date()
   const body = {
     amount: 5000,
@@ -67,7 +82,9 @@ test("P3 a suspended member cannot contribute until reactivated", async ({ page 
   }
   await openMembers(page)
   await editMember(page, { status: "suspended" })
-  await expect.poll(async () => (await profile(ACCOUNTS.member.email)).status).toBe("suspended")
+  await expect
+    .poll(async () => (await profile(ACCOUNTS.member.email)).status)
+    .toBe("suspended")
 
   const member = await apiLogin(ACCOUNTS.member.email)
   const blocked = await api("/v1/contributions", {
@@ -78,7 +95,9 @@ test("P3 a suspended member cannot contribute until reactivated", async ({ page 
   expect(blocked.status).toBe(403)
 
   await editMember(page, { status: "active" })
-  await expect.poll(async () => (await profile(ACCOUNTS.member.email)).status).toBe("active")
+  await expect
+    .poll(async () => (await profile(ACCOUNTS.member.email)).status)
+    .toBe("active")
 
   const allowed = await api("/v1/contributions", {
     method: "POST",
@@ -88,7 +107,9 @@ test("P3 a suspended member cannot contribute until reactivated", async ({ page 
   expect(allowed.status, JSON.stringify(allowed.body)).toBe(200)
 })
 
-test("P4 a member's own profile edit shows on the admin detail page", async ({ page }) => {
+test("P4 a member's own profile edit shows on the admin detail page", async ({
+  page,
+}) => {
   const stamp = Date.now()
   const phone = `0809${String(stamp).slice(-7)}`
   const address = `${stamp % 1000} Updated Road, Testville`

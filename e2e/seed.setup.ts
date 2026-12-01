@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { mkdirSync } from "node:fs"
-import { test as setup, expect } from "@playwright/test"
+import { expect, test as setup } from "@playwright/test"
 import { api, apiLogin, stub } from "./support/api"
 import { clearAuthRateLimits, closeDb, db } from "./support/db"
 import {
@@ -23,7 +23,8 @@ const ADMINS = [ACCOUNTS.secretary, ACCOUNTS.president, ACCOUNTS.reset]
 async function ensureAdmins() {
   const sql = db()
   for (const admin of ADMINS) {
-    const [row] = await sql`SELECT id FROM admin_profiles WHERE email = ${admin.email}`
+    const [row] =
+      await sql`SELECT id FROM admin_profiles WHERE email = ${admin.email}`
     if (row) continue
     execFileSync(
       "bun",
@@ -35,7 +36,7 @@ async function ensureAdmins() {
         e2ePassword(),
         admin.name,
       ],
-      { cwd: SERVER_DIR, stdio: "inherit" },
+      { cwd: SERVER_DIR, stdio: "inherit" }
     )
   }
 }
@@ -85,7 +86,7 @@ async function resetState() {
     await tx`UPDATE admin_profiles SET officer_role = 'secretary' WHERE email = ${ACCOUNTS.secretary.email}`
     await tx`UPDATE admin_profiles SET officer_role = 'president' WHERE email = ${ACCOUNTS.president.email}`
 
-    const members = await tx<{ id: string; email: string }[]>`
+    const members = await tx<Array<{ id: string; email: string }>>`
       SELECT id, email FROM profiles WHERE email IN (${m.email}, ${p.email})`
     const ids = members.map((r) => r.id)
     const memberId = members.find((r) => r.email === m.email)!.id
@@ -131,7 +132,8 @@ async function resetState() {
           member_email: m.email,
           payment_method: "card",
           payment_status: r.status,
-          transaction_ref: `E2E-SEED-${r.month}`,
+          // Not E2E-SEED-*: the mobile suite resets every row with that prefix.
+          transaction_ref: `E2E-ADMIN-SEED-${r.month}`,
           shares: success ? 4000 : null,
           social: success ? 1000 : null,
           savings: success ? 0 : null,
@@ -178,10 +180,10 @@ setup("save officer sessions", async ({ browser }) => {
     await expect(page).toHaveURL(/\/dashboard$/)
     // The office is cached at sign-in and gates the Sign button.
     const stored = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("domicoop_auth") ?? "{}"),
+      JSON.parse(localStorage.getItem("domicoop_auth") ?? "{}")
     )
     expect(stored.user?.officer_role).toBe(
-      account === ACCOUNTS.secretary ? "secretary" : "president",
+      account === ACCOUNTS.secretary ? "secretary" : "president"
     )
     await context.storageState({ path: file })
     await context.close()
