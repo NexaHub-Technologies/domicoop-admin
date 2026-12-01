@@ -1,7 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useMember, useMemberStatement } from "../../../lib/queries"
-import type { StatementEntry } from "../../../lib/types/members"
+import type {
+  MemberStatement,
+  StatementEntry,
+} from "../../../lib/types/members"
 import { formatNaira } from "../../../lib/money"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -10,7 +13,6 @@ import {
   UserRemove01Icon,
   MoneySend01Icon,
   BankIcon,
-  Gif01Icon,
 } from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/members/$memberId")({
@@ -33,9 +35,33 @@ function formatEntryAmount(entry: StatementEntry): string {
 
 const entryIcon: Record<StatementEntry["type"], typeof MoneySend01Icon> = {
   contribution: MoneySend01Icon,
-  repayment: MoneySend01Icon,
   loan: BankIcon,
-  dividend: Gif01Icon,
+}
+
+/** Contributions and loan applications of the year, newest first. */
+function statementEntries(s: MemberStatement | null): Array<StatementEntry> {
+  if (!s) return []
+  const entries: Array<StatementEntry> = [
+    ...s.contributions.items.map((c) => ({
+      id: c.id,
+      type: "contribution" as const,
+      description: `Contribution for ${c.month}`,
+      amount: Number(c.amount),
+      date: c.created_at,
+      status: c.payment_status,
+    })),
+    ...s.loans.items
+      .filter((l) => new Date(l.created_at).getFullYear() === s.year)
+      .map((l) => ({
+        id: l.id,
+        type: "loan" as const,
+        description: `${l.type.charAt(0).toUpperCase()}${l.type.slice(1)} loan`,
+        amount: Number(l.amount_approved ?? l.amount_requested),
+        date: l.created_at,
+        status: l.status.replace(/_/g, " "),
+      })),
+  ]
+  return entries.sort((a, b) => b.date.localeCompare(a.date))
 }
 
 function MemberDetailPage() {
@@ -49,6 +75,7 @@ function MemberDetailPage() {
 
   const member = memberQuery.data ?? null
   const statement = statementQuery.data ?? null
+  const entries = statementEntries(statement)
   const loading = memberQuery.isPending
   const notFound =
     (memberQuery.error as { status?: number } | null)?.status === 404
@@ -276,16 +303,16 @@ function MemberDetailPage() {
         <div className="space-y-6 lg:col-span-2">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <StatCard
-              label="Total Contributions"
-              value={formatNaira(statement?.summary.total_contributions ?? 0)}
+              label={`Contributions (${year})`}
+              value={formatNaira(statement?.contributions.total ?? 0)}
             />
             <StatCard
-              label="Total Loans"
-              value={formatNaira(statement?.summary.total_loans ?? 0)}
+              label="Active Loans"
+              value={String(statement?.loans.active ?? 0)}
             />
             <StatCard
-              label="Dividends Earned"
-              value={formatNaira(statement?.summary.total_dividends ?? 0)}
+              label="Outstanding Balance"
+              value={formatNaira(statement?.loans.outstanding_balance ?? 0)}
             />
           </div>
 
@@ -307,9 +334,9 @@ function MemberDetailPage() {
                 ))}
               </select>
             </div>
-            {statement && statement.transactions.length > 0 ? (
+            {entries.length > 0 ? (
               <div className="space-y-4">
-                {statement.transactions.map((entry) => (
+                {entries.map((entry) => (
                   <div
                     key={entry.id}
                     className="flex items-center gap-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50"
