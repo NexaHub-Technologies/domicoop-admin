@@ -21,6 +21,8 @@ import {
 interface LoginResult {
   ok: boolean
   error?: string
+  /** HTTP status of a failed login, when the server answered. */
+  status?: number
 }
 
 interface AuthContextType {
@@ -100,11 +102,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(adminUser)
         return { ok: true }
       } catch (err) {
-        const error =
-          err instanceof ApiError
-            ? err.message
-            : "Unable to sign in. Please try again."
-        return { ok: false, error }
+        if (err instanceof ApiError) {
+          return { ok: false, error: err.message, status: err.status }
+        }
+        return { ok: false, error: "Unable to sign in. Please try again." }
       } finally {
         setIsLoading(false)
       }
