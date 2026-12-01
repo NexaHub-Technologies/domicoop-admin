@@ -1,13 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useState, useMemo } from "react"
-import { notificationsApi } from "../../lib/api/notifications"
-import { ApiError } from "../../lib/http"
-import type { Member } from "../../lib/types/auth"
-import type { CreateMemberInput } from "../../lib/types/members"
+import { notificationsApi } from "../../../lib/api/notifications"
+import { ApiError } from "../../../lib/http"
+import type { Member } from "../../../lib/types/auth"
+import type { CreateMemberInput } from "../../../lib/types/members"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../components/data-table"
+import { DataTable, dataTableFeatures } from "../../../components/data-table"
 import { Button } from "@/components/ui/button"
 import {
   useMembers,
@@ -15,7 +15,7 @@ import {
   useApproveMember,
   useUpdateMember,
   useCreateMember,
-} from "../../lib/queries"
+} from "../../../lib/queries"
 import {
   ChartContainer,
   ChartTooltip,
@@ -37,7 +37,7 @@ import {
   ArrowLeft01Icon,
 } from "@hugeicons/core-free-icons"
 
-export const Route = createFileRoute("/_authenticated/members")({
+export const Route = createFileRoute("/_authenticated/members/")({
   component: MembersPage,
 })
 
@@ -190,12 +190,14 @@ function useMemberColumns(
                 <Link
                   to="/members/$memberId"
                   params={{ memberId: member.id }}
+                  aria-label={`View ${member.full_name}`}
                   className="p-1 text-slate-400 transition-colors hover:text-[#003d9a] sm:p-2 dark:hover:text-[#b2c5ff]"
                 >
                   <HugeiconsIcon icon={ViewIcon} className="h-5 w-5" />
                 </Link>
                 <button
                   onClick={() => onEdit(member)}
+                  aria-label={`Edit ${member.full_name}`}
                   className="p-1 text-slate-400 transition-colors hover:text-[#003d9a] sm:p-2 dark:hover:text-[#b2c5ff]"
                 >
                   <HugeiconsIcon icon={PencilEdit01Icon} className="h-5 w-5" />
@@ -425,6 +427,7 @@ function MembersPage() {
             <input
               type="text"
               placeholder="Search members..."
+              aria-label="Search members"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-xs font-medium text-[#191c1e] placeholder:text-slate-400 focus:border-[#003d9a] focus:outline-none sm:py-2 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -450,6 +453,7 @@ function MembersPage() {
                 : "No members found"
             }
             rowClassName={(m) => (isPending(m.id) ? "opacity-50" : "")}
+            rowTestId={(m) => `member-row-${m.id}`}
             skeletonWidths={[
               "h-4 w-24",
               "h-8 w-40",
@@ -853,12 +857,14 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div>
-      <label className="mb-1 block text-xs font-semibold text-slate-500">
+    // Wrapping the control in the <label> associates the two, so the field
+    // is reachable by its visible name.
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-slate-500">
         {label}
-      </label>
+      </span>
       {children}
-    </div>
+    </label>
   )
 }
 
@@ -873,7 +879,12 @@ function ModalShell({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]"
+      >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-bold text-[#191c1e] dark:text-white">
             {title}
