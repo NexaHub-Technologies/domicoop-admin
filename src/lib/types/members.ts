@@ -23,23 +23,55 @@ export interface PaginatedMembersResponse {
   limit: number
 }
 
+/**
+ * GET /members/:id/statement — the member's year at a glance. Amounts are in
+ * naira. `contributions.total` sums only the year's successful rows.
+ */
 export interface MemberStatement {
-  member: Member
-  transactions: StatementEntry[]
-  summary: {
-    total_contributions: number
-    total_loans: number
-    total_dividends: number
-    balance: number
+  year: number
+  member: Pick<
+    Member,
+    | "id"
+    | "full_name"
+    | "member_no"
+    | "phone"
+    | "address"
+    | "status"
+    | "created_at"
+  >
+  contributions: {
+    total: number
+    items: Array<{
+      id: string
+      amount: number | string
+      month: string
+      year: number
+      payment_status: string
+      created_at: string
+    }>
   }
+  loans: {
+    total: number
+    active: number
+    outstanding_balance: number
+    items: Array<{
+      id: string
+      amount_requested: number | string
+      amount_approved: number | string | null
+      type: string
+      status: string
+      created_at: string
+    }>
+  }
+  transactions: { total: number; items: Array<Record<string, unknown>> }
 }
 
+/** One line of the member's activity feed, derived from the statement. */
 export interface StatementEntry {
   id: string
-  type: "contribution" | "loan" | "dividend" | "repayment"
+  type: "contribution" | "loan"
   description: string
   amount: number
-  reference: string
   date: string
   status: string
 }

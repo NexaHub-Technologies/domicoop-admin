@@ -5,7 +5,7 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 if (!BASE_URL) {
   console.error(
-    "ERROR: VITE_API_BASE_URL is not defined. Set it in your .env file.",
+    "ERROR: VITE_API_BASE_URL is not defined. Set it in your .env file."
   )
 }
 
@@ -34,14 +34,14 @@ type RequestOptions = {
 
 export async function request<T>(
   path: string,
-  options: RequestOptions = {},
+  options: RequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body, token, headers: customHeaders } = options
 
   if (!BASE_URL) {
     throw new ApiError(
       0,
-      "VITE_API_BASE_URL is not configured. Set it in your .env file.",
+      "VITE_API_BASE_URL is not configured. Set it in your .env file."
     )
   }
 
@@ -66,12 +66,12 @@ export async function request<T>(
     if (err instanceof Error && err.name === "AbortError") {
       throw new ApiError(
         0,
-        "Request timed out. Check your connection and try again.",
+        "Request timed out. Check your connection and try again."
       )
     }
     throw new ApiError(
       0,
-      "Network request failed. Check your connection and try again.",
+      "Network request failed. Check your connection and try again."
     )
   } finally {
     clearTimeout(timeout)
@@ -88,7 +88,7 @@ export async function request<T>(
       throw new ApiError(
         res.status,
         text.trim() || `Request failed: ${res.status}`,
-        text,
+        text
       )
     data = text as unknown as T
   }
@@ -113,6 +113,15 @@ export async function request<T>(
 
 let refreshPromise: Promise<boolean> | null = null
 
+/**
+ * Exchange the refresh token for a new pair.
+ *
+ * Resolves `true` on success and `false` when there is no refresh token or the
+ * server answers 401 — the session is dead and the caller should end it.
+ * Anything else (429 from the shared auth rate limit, a network failure, a
+ * 5xx) is rethrown as-is: the tokens are kept, so the next request can try
+ * again rather than signing an office full of admins out at once.
+ */
 const refreshSession = async (): Promise<boolean> => {
   const refreshToken = await session.getRefreshToken()
   if (!refreshToken) return false
@@ -120,18 +129,72 @@ const refreshSession = async (): Promise<boolean> => {
   try {
     const data = await request<{ access_token: string; refresh_token: string }>(
       "/v1/auth/refresh",
-      { method: "POST", body: { refresh_token: refreshToken } },
+      { method: "POST", body: { refresh_token: refreshToken } }
     )
     await session.setTokens(data.access_token, data.refresh_token)
     return true
-  } catch {
-    return false
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return false
+    throw err
   }
+}
+
+/** De-duplicated refresh: concurrent callers share one in-flight request. */
+function refreshOnce(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = refreshSession().finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
+}
+
+/** Seconds since epoch at which `token` expires, or null if unreadable. */
+export function tokenExpiry(token: string): number | null {
+  const payload = token.split(".")[1]
+  if (!payload) return null
+  try {
+    const b64 = payload.replace(/-/g, "+").replace(/_/g, "/")
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4)
+    const claims = JSON.parse(atob(padded)) as { exp?: unknown }
+    return typeof claims.exp === "number" ? claims.exp : null
+  } catch {
+    return null
+  }
+}
+
+const FRESH_TOKEN_MARGIN_S = 60
+
+/**
+ * The stored access token, refreshed first when it has (nearly) expired.
+ *
+ * Access tokens last 15 minutes. The notification socket reconnects every few
+ * minutes and a 401 on the upgrade surfaces only as close code 1006, so it
+ * must never be handed a stale token. A failed refresh falls back to the
+ * stored token — the REST layer decides whether the session is over.
+ */
+export async function getFreshToken(): Promise<string | null> {
+  const token = await session.getToken()
+  if (!token) return null
+  const exp = tokenExpiry(token)
+  if (exp !== null && exp - Date.now() / 1000 > FRESH_TOKEN_MARGIN_S) {
+    return token
+  }
+  try {
+    const refreshed = await refreshOnce()
+    if (!refreshed) {
+      await endSession()
+      return null
+    }
+  } catch {
+    // Transient (429 / network / 5xx): keep the session, try the old token.
+  }
+  return session.getToken()
 }
 
 export async function authedRequest<T>(
   path: string,
-  options: Omit<RequestOptions, "token"> = {},
+  options: Omit<RequestOptions, "token"> = {}
 ): Promise<T> {
   const token = await session.getToken()
   if (!token) {
@@ -148,12 +211,9 @@ export async function authedRequest<T>(
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) throw err
 
-    if (!refreshPromise) {
-      refreshPromise = refreshSession().finally(() => {
-        refreshPromise = null
-      })
-    }
-    const refreshed = await refreshPromise
+    // A transient refresh failure (429 / network / 5xx) propagates from
+    // here with the tokens intact; only a 401 from /refresh ends the session.
+    const refreshed = await refreshOnce()
 
     if (!refreshed) {
       // The refresh token is spent. Tear down BOTH halves of the session, not

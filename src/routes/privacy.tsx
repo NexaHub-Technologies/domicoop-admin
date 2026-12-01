@@ -223,7 +223,7 @@ function PrivacyPage() {
           </P>
           <List
             items={[
-              "Service providers who operate the app on our behalf: Supabase (authentication, database and hosting), Paystack (payments and transfers) and Expo (push notification delivery). They may process your data only to provide these services to us.",
+              "Service providers who operate the app on our behalf: Neon (authentication, database and file storage), Vercel (hosting), Paystack (payments and transfers) and Expo (push notification delivery). They may process your data only to provide these services to us.",
               "Legal and regulatory requirements, including cooperative regulators, where we are required or permitted by law to disclose information.",
               "Protecting rights and safety, to prevent fraud or protect the society, our members or the public.",
               "Business changes, such as a merger or reorganisation of the society, in which case we will continue to protect your data under this policy.",

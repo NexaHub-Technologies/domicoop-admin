@@ -85,6 +85,7 @@ export function DataTable<T extends { id: string }>({
   emptyMessage = "No results found",
   pageSize,
   rowClassName,
+  rowTestId,
   onRowClick,
   skeletonWidths,
 }: {
@@ -98,6 +99,8 @@ export function DataTable<T extends { id: string }>({
   emptyMessage?: string
   pageSize?: number
   rowClassName?: (row: T) => string
+  /** `data-testid` for a row, where role/text queries can't single one out. */
+  rowTestId?: (row: T) => string
   onRowClick?: (row: T) => void
   skeletonWidths?: string[]
 }) {
@@ -113,7 +116,15 @@ export function DataTable<T extends { id: string }>({
       state: { sorting, globalFilter: globalFilter ?? "" },
       onSortingChange: setSorting,
       getRowId: (row: T) => row.id,
-      ...(pageSize ? { initialState: { pagination: { pageSize } } } : {}),
+      // The pagination feature is always registered, and without a page size
+      // TanStack defaults to 10 rows. Server-paged callers hand over a whole
+      // page (25 rows), so give them a page size that never truncates it.
+      initialState: {
+        pagination: {
+          pageIndex: 0,
+          pageSize: pageSize ?? Number.MAX_SAFE_INTEGER,
+        },
+      },
     } as any,
     (state: any) => ({ pagination: state.pagination })
   )
@@ -189,6 +200,7 @@ export function DataTable<T extends { id: string }>({
               rows.map((row: any) => (
                 <TableRow
                   key={row.id}
+                  data-testid={rowTestId?.(row.original)}
                   onClick={
                     onRowClick ? () => onRowClick(row.original) : undefined
                   }

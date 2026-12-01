@@ -491,6 +491,7 @@ function ContributionsPage() {
             </button>
           ))}
           <select
+            aria-label="Year"
             value={year}
             onChange={(e) =>
               setYear(e.target.value === "" ? "" : Number(e.target.value))
@@ -512,6 +513,7 @@ function ContributionsPage() {
             <input
               type="text"
               placeholder="Search member…"
+              aria-label="Search member"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -530,6 +532,7 @@ function ContributionsPage() {
               loading={loading}
               error={error}
               emptyMessage="No contributions found"
+              rowTestId={(c) => `contribution-row-${c.id}`}
               rowClassName={(c) => (isPending(c.id) ? "opacity-50" : "")}
               skeletonWidths={[
                 "h-8 w-36",
