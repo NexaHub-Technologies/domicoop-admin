@@ -4,6 +4,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
+import { ApiError } from "./http"
 import { queryKeys } from "./query-client"
 import { membersApi } from "./api/members"
 import { loansApi } from "./api/loans"
@@ -141,6 +142,14 @@ export function useSignLoan() {
     onSuccess: (_r, { id }) => {
       qc.invalidateQueries({ queryKey: ["loans"] })
       qc.invalidateQueries({ queryKey: queryKeys.loanDetail(id) })
+    },
+    // 409 concurrent_signature: the other office signed at the same moment.
+    // Refetch so the dialog shows their signature.
+    onError: (err, { id }) => {
+      if (err instanceof ApiError && err.status === 409) {
+        qc.invalidateQueries({ queryKey: ["loans"] })
+        qc.invalidateQueries({ queryKey: queryKeys.loanDetail(id) })
+      }
     },
   })
 }
