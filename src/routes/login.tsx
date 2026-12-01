@@ -22,13 +22,13 @@ import { getStoredAuth } from "../lib/auth-storage"
 
 interface LoginSearch {
   /** Set after a successful password reset, to show a confirmation notice. */
-  reset?: "1"
+  reset?: boolean
 }
 
 export const Route = createFileRoute("/login")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-    reset: search.reset === "1" || search.reset === 1 ? "1" : undefined,
+    reset: search.reset === true || search.reset === "true" ? true : undefined,
   }),
   beforeLoad: () => {
     if (getStoredAuth().isAuthenticated) {

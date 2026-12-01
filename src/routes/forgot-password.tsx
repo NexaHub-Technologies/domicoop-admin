@@ -131,7 +131,7 @@ function ForgotPasswordPage() {
     setConfirming(true)
     try {
       await authApi.confirmReset({ email, otp, password })
-      await router.navigate({ to: "/login", search: { reset: "1" } })
+      await router.navigate({ to: "/login", search: { reset: true } })
     } catch (err) {
       setError(confirmResetErrorMessage(err))
     } finally {
