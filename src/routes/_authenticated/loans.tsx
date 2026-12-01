@@ -490,6 +490,7 @@ function LoansPage() {
               loading={loading}
               error={error}
               emptyMessage="No loans found"
+              rowTestId={(l) => `loan-row-${l.id}`}
               skeletonWidths={[
                 "h-8 w-40",
                 "h-4 w-24",
@@ -584,13 +585,22 @@ function EnterOtpModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="otp-dialog-title"
+        className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]"
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-[#191c1e] dark:text-white">
+          <h3
+            id="otp-dialog-title"
+            className="text-lg font-bold text-[#191c1e] dark:text-white"
+          >
             Enter transfer OTP
           </h3>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <HugeiconsIcon icon={CancelSquareIcon} className="h-5 w-5" />
@@ -602,10 +612,14 @@ function EnterOtpModal({
           transfer — it expires in about 30 minutes, and resending invalidates
           earlier codes.
         </p>
-        <label className="mb-1 block text-xs font-semibold text-slate-500">
+        <label
+          htmlFor="transfer-otp"
+          className="mb-1 block text-xs font-semibold text-slate-500"
+        >
           OTP
         </label>
         <input
+          id="transfer-otp"
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -933,13 +947,22 @@ function ReviewLoanModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="loan-review-title"
+        className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]"
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-[#191c1e] dark:text-white">
+          <h3
+            id="loan-review-title"
+            className="text-lg font-bold text-[#191c1e] dark:text-white"
+          >
             Loan Application — {loanMemberName(loan)}
           </h3>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <HugeiconsIcon icon={CancelSquareIcon} className="h-5 w-5" />
@@ -1059,10 +1082,14 @@ function ReviewLoanModal({
               }
             >
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-500">
+                <label
+                  htmlFor="loan-amount-approved"
+                  className="mb-1 block text-xs font-semibold text-slate-500"
+                >
                   Amount Approved (₦)
                 </label>
                 <input
+                  id="loan-amount-approved"
                   type="number"
                   value={amountApproved}
                   onChange={(e) => setAmountApproved(Number(e.target.value))}
@@ -1072,10 +1099,14 @@ function ReviewLoanModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-500">
+                <label
+                  htmlFor="loan-interest-rate"
+                  className="mb-1 block text-xs font-semibold text-slate-500"
+                >
                   Interest Rate (%)
                 </label>
                 <input
+                  id="loan-interest-rate"
                   type="number"
                   value={interestRate}
                   onChange={(e) => setInterestRate(e.target.value)}
@@ -1092,10 +1123,14 @@ function ReviewLoanModal({
                 )}
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-500">
+                <label
+                  htmlFor="loan-tenure-months"
+                  className="mb-1 block text-xs font-semibold text-slate-500"
+                >
                   Tenure (months)
                 </label>
                 <input
+                  id="loan-tenure-months"
                   type="number"
                   value={tenureMonths}
                   onChange={(e) => setTenureMonths(Number(e.target.value))}
@@ -1166,10 +1201,14 @@ function ReviewLoanModal({
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">
+              <label
+                htmlFor="loan-admin-notes"
+                className="mb-1 block text-xs font-semibold text-slate-500"
+              >
                 Admin Notes
               </label>
               <textarea
+                id="loan-admin-notes"
                 value={adminNotes}
                 onChange={(e) => setAdminNotes(e.target.value)}
                 rows={2}
