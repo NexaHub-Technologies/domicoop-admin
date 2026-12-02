@@ -46,8 +46,10 @@ export async function plantResetCode(
 }
 
 export async function profileIdByEmail(email: string): Promise<string> {
-  const [row] = await db()<Array<{ id: string }>>`
+  const row = (
+    await db()<Array<{ id: string }>>`
     SELECT id FROM profiles WHERE email = ${email}`
+  ).at(0)
   if (!row) throw new Error(`No profile for ${email}`)
   return row.id
 }

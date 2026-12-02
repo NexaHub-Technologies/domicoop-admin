@@ -23,8 +23,9 @@ const ADMINS = [ACCOUNTS.secretary, ACCOUNTS.president, ACCOUNTS.reset]
 async function ensureAdmins() {
   const sql = db()
   for (const admin of ADMINS) {
-    const [row] =
+    const row = (
       await sql`SELECT id FROM admin_profiles WHERE email = ${admin.email}`
+    ).at(0)
     if (row) continue
     execFileSync(
       "bun",
@@ -45,7 +46,9 @@ async function ensureMembers() {
   const sql = db()
   const missing = []
   for (const m of [ACCOUNTS.member, ACCOUNTS.pending]) {
-    const [row] = await sql`SELECT id FROM profiles WHERE email = ${m.email}`
+    const row = (
+      await sql`SELECT id FROM profiles WHERE email = ${m.email}`
+    ).at(0)
     if (!row) missing.push(m)
   }
   if (missing.length === 0) return

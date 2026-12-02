@@ -27,10 +27,12 @@ async function memberContributionId(
   year: number
 ): Promise<string> {
   const memberId = await profileIdByEmail(ACCOUNTS.member.email)
-  const [row] = await db()<Array<{ id: string }>>`
+  const row = (
+    await db()<Array<{ id: string }>>`
     SELECT id FROM contributions
      WHERE member_id = ${memberId} AND payment_status = ${status} AND year = ${year}
      ORDER BY created_at LIMIT 1`
+  ).at(0)
   if (!row) throw new Error(`No ${status} contribution for ${year}`)
   return row.id
 }
@@ -109,16 +111,35 @@ test("C4 a successful contribution is marked failed", async ({ page }) => {
 test("C5 the status and year filters show only matching rows", async ({
   page,
 }) => {
+  // C3 confirmed the only seeded pending row, so add another. C3 and C4 left
+  // at least one success and one failed row.
+  const year = new Date().getFullYear()
+  const memberId = await profileIdByEmail(ACCOUNTS.member.email)
+  await db()`
+    INSERT INTO contributions ${db()({
+      member_id: memberId,
+      amount: 5000,
+      month: `${year}-04`,
+      year,
+      member_no: ACCOUNTS.member.member_no,
+      member_email: ACCOUNTS.member.email,
+      payment_method: "card",
+      payment_status: "pending",
+      // Not E2E-SEED-*: the mobile suite resets every row with that prefix.
+      transaction_ref: `E2E-ADMIN-SEED-C5-${Date.now()}`,
+    })}`
+
   await page.goto("/contributions")
   await expect(rows(page).first()).toBeVisible()
 
-  // Seeded rows guarantee both of these exist after C3/C4.
-  for (const status of ["success", "failed"] as const) {
+  for (const status of ["success", "failed", "pending"] as const) {
     await page.getByRole("button", { name: status, exact: true }).click()
     await expect(rows(page).first()).toBeVisible()
     // Status column is the fifth cell.
     const statuses = await rows(page).evaluateAll((trs) =>
-      trs.map((tr) => tr.querySelectorAll("td")[4]?.textContent?.trim() ?? "")
+      trs.map(
+        (tr) => tr.querySelector("td:nth-child(5)")?.textContent.trim() ?? ""
+      )
     )
     expect(statuses.length).toBeGreaterThan(0)
     for (const s of statuses) expect(s.toLowerCase()).toBe(status)
@@ -130,7 +151,9 @@ test("C5 the status and year filters show only matching rows", async ({
   await expect(rows(page).first()).toBeVisible()
   // Period column reads "<YYYY-MM> <year>".
   const periods = await rows(page).evaluateAll((trs) =>
-    trs.map((tr) => tr.querySelectorAll("td")[2]?.textContent?.trim() ?? "")
+    trs.map(
+      (tr) => tr.querySelector("td:nth-child(3)")?.textContent.trim() ?? ""
+    )
   )
   expect(periods.length).toBeGreaterThan(0)
   for (const p of periods) expect(p.endsWith(` ${lastYear}`)).toBe(true)

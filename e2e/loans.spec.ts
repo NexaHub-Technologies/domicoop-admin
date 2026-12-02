@@ -288,3 +288,48 @@ test("N8 a pending loan is rejected with notes", async ({ page }) => {
   await expect.poll(async () => (await loanRow(id)).status).toBe("rejected")
   expect((await loanRow(id)).admin_notes).toBe(notes)
 })
+
+test("N9 a signature that loses the race shows the other officer's", async ({
+  page,
+}) => {
+  const id = await insertLoan("pending")
+  await openLoans(page)
+  const dialog = await openReview(page, id)
+  await expect(dialog.getByText("Awaiting signature")).toHaveCount(2)
+  const rate = dialog.getByLabel("Interest Rate (%)")
+  if ((await rate.inputValue()) === "") await rate.fill("5")
+
+  // A real race, made repeatable: hold the loan's row lock so the server stops
+  // after reading "no signatures yet", record the president's signature, then
+  // let go.
+  const refused = page.waitForResponse((r) => r.url().endsWith(`/${id}/sign`))
+  await db().begin(async (tx) => {
+    const [{ pid }] = await tx<Array<{ pid: number }>>`
+      SELECT pg_backend_pid() AS pid FROM loans WHERE id = ${id} FOR UPDATE`
+    await dialog.getByRole("button", { name: "Sign & propose terms" }).click()
+    await expect
+      .poll(
+        async () =>
+          (
+            await tx`SELECT 1 FROM pg_stat_activity
+                      WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`
+          ).length
+      )
+      .toBeGreaterThan(0)
+    await tx`
+      INSERT INTO loan_approvals
+        (loan_id, officer_id, officer_role, action, amount_approved, interest_rate, tenure_months)
+      SELECT ${id}, id, 'president', 'approve', 20000, 5, 3
+        FROM admin_profiles WHERE email = ${ACCOUNTS.president.email}`
+  })
+
+  const res = await refused
+  expect(res.status()).toBe(409)
+  expect((await res.json()).reason).toBe("concurrent_signature")
+  await expect(page.getByText(/The loan changed while you were/)).toBeVisible()
+  // No reload: the open dialog now shows the president's signature.
+  await expect(dialog.getByText("Awaiting signature")).toHaveCount(1)
+  await expect(
+    dialog.getByRole("button", { name: "Countersign & approve" })
+  ).toBeVisible()
+})
