@@ -30,8 +30,8 @@ export function e2ePassword(): string {
   return pw
 }
 
-function parseEnvFile(path: string): Record<string, string> {
-  const out: Record<string, string> = {}
+function parseEnvFile(path: string): Partial<Record<string, string>> {
+  const out: Partial<Record<string, string>> = {}
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line)
     if (!m) continue
@@ -47,7 +47,7 @@ function parseEnvFile(path: string): Record<string, string> {
  * wrong branch would scrub or rewrite real rows. Every database helper goes
  * through here first.
  */
-export function serverE2eEnv(): Record<string, string> {
+export function serverE2eEnv(): Partial<Record<string, string>> {
   if (!existsSync(SERVER_E2E_ENV)) {
     throw new Error(
       `${SERVER_E2E_ENV} is missing. In ../domicoop-server run: neon env pull --branch e2e --file .env.e2e`

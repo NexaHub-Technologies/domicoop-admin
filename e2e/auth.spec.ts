@@ -132,6 +132,54 @@ test("L6 an invalid access token is refreshed transparently", async ({
   expect((await storedTokens(page)).access).toBeTruthy()
 })
 
+test("L8 the socket reconnects first time with a refreshed token", async ({
+  page,
+}) => {
+  // Each entry is one connection attempt; the proxy lets the test drop it.
+  const attempts: Array<{ token: string; connected: boolean }> = []
+  let drop = async () => {}
+  await page.routeWebSocket(/\/v1\/ws\/notifications/, (ws) => {
+    const attempt = {
+      token: new URL(ws.url()).searchParams.get("token") ?? "",
+      connected: false,
+    }
+    attempts.push(attempt)
+    const server = ws.connectToServer()
+    server.onMessage((message) => {
+      if (JSON.parse(String(message)).type === "connected") {
+        attempt.connected = true
+      }
+      ws.send(message)
+    })
+    drop = async () => {
+      await server.close()
+      await ws.close()
+    }
+  })
+
+  await signInThroughUi(page, ACCOUNTS.reset.email, e2ePassword())
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect.poll(() => attempts.at(-1)?.connected).toBe(true)
+  await page.waitForLoadState("networkidle")
+
+  // What 16 idle minutes leave behind: a stored token past its `exp`.
+  const payload = Buffer.from(JSON.stringify({ exp: 1 })).toString("base64url")
+  const expired = `e30.${payload}.x`
+  await page.evaluate(
+    (t) => localStorage.setItem("domicoop_access_token", t),
+    expired
+  )
+  const before = attempts.length
+  await drop()
+
+  await expect.poll(() => attempts.length).toBeGreaterThan(before)
+  await expect.poll(() => attempts.at(-1)?.connected).toBe(true)
+  // Exactly one attempt, and it did not carry the expired token.
+  expect(attempts).toHaveLength(before + 1)
+  expect(attempts[before].token).not.toBe(expired)
+  expect((await storedTokens(page)).access).toBe(attempts[before].token)
+})
+
 test("L7 signing out revokes the refresh token", async ({ page }) => {
   await signInThroughUi(page, ACCOUNTS.reset.email, e2ePassword())
   await expect(page).toHaveURL(/\/dashboard$/)
