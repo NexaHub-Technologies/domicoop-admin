@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
-import { api, apiLogin } from "./support/api"
+import { api, apiLogin, payAtPaystack } from "./support/api"
 import { db, profileIdByEmail } from "./support/db"
 import { ACCOUNTS } from "./support/env"
-import { SECRETARY_STATE, expect, test } from "./support/fixtures"
+import { SECRETARY_STATE, expect, storedTokens, test } from "./support/fixtures"
+import type { Intent } from "./support/api"
 import type { Page } from "@playwright/test"
 
 test.use({ storageState: SECRETARY_STATE })
@@ -50,13 +51,21 @@ test("C1 a verified payment reaches the bell live and lists as success", async (
   const member = await apiLogin(ACCOUNTS.member.email)
   const year = new Date().getFullYear()
   const month = `${year}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
+  // As the app does: ask first, pay with the reference we were given, verify.
+  const intent = await api<Intent>("/v1/payments/intents", {
+    method: "POST",
+    token: member.access_token,
+    body: { purpose: "contribution", amount: 5000, month },
+  })
+  expect(intent.status, JSON.stringify(intent.body)).toBe(200)
+  await payAtPaystack(intent.body)
   const verified = await api<{
     verified: boolean
     contribution: { id: string }
   }>("/v1/contributions/verify", {
     method: "POST",
     token: member.access_token,
-    body: { reference: `E2E-CHARGE-500000-${Date.now()}`, year, month },
+    body: { reference: intent.body.reference, year, month },
   })
   expect(verified.status, JSON.stringify(verified.body)).toBe(200)
   expect(verified.body.verified).toBe(true)
@@ -85,34 +94,52 @@ test("C2 searching a member lists only their contributions", async ({
   for (const t of texts) expect(t).toContain(ACCOUNTS.member.name)
 })
 
-async function setStatus(page: Page, id: string, next: "success" | "failed") {
+test("C3 a payment that never came is marked failed", async ({ page }) => {
+  const id = await memberContributionId("pending", new Date().getFullYear())
   await page.goto("/contributions")
   const row = page.getByTestId(`contribution-row-${id}`)
   await row.getByRole("button", { name: "Review" }).click()
   const dialog = page.getByRole("dialog", { name: "Review contribution" })
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole("button", { name: next, exact: true }).click()
+  // Nobody can mark it paid by hand.
+  await expect(dialog.getByRole("button", { name: /success/i })).toHaveCount(0)
+  await dialog.getByRole("button", { name: "Mark failed" }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText(`Contribution marked ${next}.`)).toBeVisible()
-  await expect(row).toContainText(next)
-  await expect.poll(() => contributionStatus(id)).toBe(next)
-}
-
-test("C3 a pending contribution is confirmed as success", async ({ page }) => {
-  const id = await memberContributionId("pending", new Date().getFullYear())
-  await setStatus(page, id, "success")
+  await expect(page.getByText("Contribution marked failed.")).toBeVisible()
+  await expect(row).toContainText("failed")
+  await expect.poll(() => contributionStatus(id)).toBe("failed")
 })
 
-test("C4 a successful contribution is marked failed", async ({ page }) => {
+test("C4 a paid contribution cannot be changed by hand", async ({ page }) => {
   const id = await memberContributionId("success", new Date().getFullYear())
-  await setStatus(page, id, "failed")
+  await page.goto("/contributions")
+  await page
+    .getByTestId(`contribution-row-${id}`)
+    .getByRole("button", { name: "Review" })
+    .click()
+  const dialog = page.getByRole("dialog", { name: "Review contribution" })
+  await expect(dialog.getByText("This money is in the ledger.")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: /^Mark / })).toHaveCount(0)
+
+  // The buttons are gone, so prove the server refuses too.
+  const { access } = await storedTokens(page)
+  for (const status of ["failed", "pending", "success"]) {
+    const res = await api(`/v1/contributions/${id}/status`, {
+      method: "PATCH",
+      token: access!,
+      body: { status },
+    })
+    expect(
+      res.status,
+      `${status}: ${JSON.stringify(res.body)}`
+    ).toBeGreaterThanOrEqual(400)
+  }
+  expect(await contributionStatus(id)).toBe("success")
 })
 
 test("C5 the status and year filters show only matching rows", async ({
   page,
 }) => {
-  // C3 confirmed the only seeded pending row, so add another. C3 and C4 left
-  // at least one success and one failed row.
+  // C3 gave up on the only seeded pending row, so add another.
   const year = new Date().getFullYear()
   const memberId = await profileIdByEmail(ACCOUNTS.member.email)
   await db()`

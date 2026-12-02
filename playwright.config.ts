@@ -21,8 +21,9 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // Every query crosses the sea to Neon, and the PC may be busy.
+  timeout: 180_000,
+  expect: { timeout: 45_000 },
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: PORTAL_URL,

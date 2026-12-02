@@ -1,3 +1,5 @@
+import type { PayoutStatus } from "./money"
+
 export type LoanType =
   | "emergency"
   | "personal"
@@ -62,6 +64,33 @@ export interface Loan {
   updated_at: string
   /** Joined, not flat. Null if the member row was removed. */
   profiles: { full_name: string; member_no: string | null } | null
+  /** The payout that counts: the one on the way or done, else the last one. */
+  payout: { id: string; status: PayoutStatus } | null
+}
+
+/** Payouts still on the way. Their money may already have left. */
+const MOVING: ReadonlyArray<PayoutStatus> = [
+  "created",
+  "sending",
+  "sent",
+  "unknown",
+]
+
+/**
+ * What an admin can do about paying this loan out.
+ *
+ * A loan whose payout is on the way can only be checked, never paid again: a
+ * second payment would be real money. Only a payout the bank refused or sent
+ * back can be retried.
+ */
+export function loanPayoutStep(loan: Loan): "pay" | "code" | "check" | null {
+  if (loan.status !== "approved" && loan.status !== "disbursement_failed") {
+    return null
+  }
+  const status = loan.payout?.status
+  if (!status || status === "failed" || status === "reversed") return "pay"
+  if (status === "otp") return "code"
+  return MOVING.includes(status) ? "check" : null
 }
 
 /** The member's display name for a joined row, with a fallback. */
@@ -76,9 +105,6 @@ export function loanMemberNo(loan: Loan): string {
 
 export interface ProcessLoanInput {
   status: ProcessStatus
-  amount_approved?: number
-  interest_rate?: number
-  tenure_months?: number
   admin_notes?: string
 }
 
@@ -88,6 +114,17 @@ export interface GetLoansParams {
   status?: string
 }
 
+/** GET /loans/terms — the cooperative's official loan rules. Naira. */
+export interface LoanTerms {
+  interest_rate: number
+  min_amount: number
+  max_amount: number
+  savings_multiple: number | null
+  min_contribution_months: number
+  min_tenure_months: number
+  max_tenure_months: number
+}
+
 export interface LoanListResponse {
   data: Array<Loan>
   total: number | null
@@ -95,23 +132,33 @@ export interface LoanListResponse {
 
 // POST /loans/:id/disburse returns a transfer-status object, not a Loan row.
 // The authoritative outcome arrives later via the Paystack webhook (§6).
-export type DisburseStatus = "disbursed" | "pending_otp" | "disbursement_failed"
+//
+// `sent`: the bank has it and has not answered yet.
+// `unknown`: the answer was lost, so the money may or may not have moved. It
+// must be checked, never paid again.
+export type DisburseStatus =
+  | "disbursed"
+  | "pending_otp"
+  | "sent"
+  | "unknown"
+  | "disbursement_failed"
 
 export interface DisburseResult {
   success: boolean
   status: DisburseStatus
-  paystack_transfer_ref?: string
-  disbursed_at?: string
+  payout_id: string
+  payout_status: PayoutStatus
+  paystack_transfer_ref: string | null
   message: string
 }
 
 /**
- * Loan term bounds. Mirrors domicoop-server `src/services/loanTerms.ts` and
- * domicoop-mobile `constants/loans.ts` (`loanConfig`) — the cooperative lends
- * over at most one year, with a month of grace after disbursement. Change all
- * three together.
+ * Loan term bounds, used until GET /loans/terms answers. Mirrors
+ * domicoop-server `src/services/loanTerms.ts`: the cooperative lends over at
+ * most one year, with a month of grace after the money is paid out, so one
+ * month would leave nothing to repay in.
  */
-export const MIN_TENURE_MONTHS = 1
+export const MIN_TENURE_MONTHS = 2
 export const MAX_TENURE_MONTHS = 12
 
 /** Cooperative office. Both must sign for a loan to be approved (Part C). */
@@ -157,7 +204,14 @@ export interface LoanApproval {
   signed_at: string
 }
 
-/** POST /loans/:id/sign. The first officer sets the terms; the second inherits them. */
+/**
+ * POST /loans/:id/sign. The first officer sets the amount and the months; the
+ * second inherits them.
+ *
+ * `interest_rate` is the rate the officer was shown. It cannot be chosen: the
+ * server refuses any rate but the official one, so nobody signs a rate that
+ * changed after they read it.
+ */
 export interface SignLoanInput {
   action: "approve" | "cancel_bond"
   amount_approved?: number

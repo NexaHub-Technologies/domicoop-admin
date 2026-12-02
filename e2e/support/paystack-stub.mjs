@@ -18,6 +18,8 @@ let failNextTransfer = false
 let transferSeq = 0
 /** reference -> { status, transfer_code, amount, reference } */
 const transfers = new Map()
+/** reference -> a successful payment, made by POST /__e2e/charge */
+const charges = new Map()
 
 const ok = (message, data) => ({ status: true, message, data })
 const fail = (message) => ({ status: false, message })
@@ -78,6 +80,24 @@ const server = createServer(async (req, res) => {
     failNextTransfer = true
     return send(res, 200, { ok: true })
   }
+  if (path === "/__e2e/charge" && method === "POST") {
+    const now = new Date().toISOString()
+    charges.set(body.reference, {
+      id: Date.now(),
+      reference: body.reference,
+      status: "success",
+      amount: body.amount,
+      // Paystack's fee on a local card, close enough.
+      fees: Math.round(body.amount * 0.015),
+      currency: "NGN",
+      channel: "card",
+      gateway_response: "Approved",
+      paid_at: now,
+      created_at: now,
+      customer: { email: body.email },
+    })
+    return send(res, 200, { ok: true })
+  }
   if (path === "/__e2e/health") return send(res, 200, { ok: true })
 
   calls.push({ method, path, body: body ?? null, at: new Date().toISOString() })
@@ -103,6 +123,44 @@ const server = createServer(async (req, res) => {
         created_at: now,
         createdAt: now,
       })
+    )
+  }
+
+  // A payment made here, or the server's own reference nobody has paid yet.
+  const paid = /^\/transaction\/verify\/([^/]+)$/.exec(path)
+  if (paid && method === "GET") {
+    const reference = decodeURIComponent(paid[1])
+    const found = charges.get(reference)
+    if (found) return send(res, 200, ok("Verification successful", found))
+    if (/^d[a-z]-[0-9a-f]{32}$/.test(reference)) {
+      return send(res, 404, fail("Transaction reference not found."))
+    }
+  }
+
+  // What the daily check reads.
+  if (path === "/transaction" && method === "GET") {
+    return send(res, 200, {
+      ...ok("Transactions retrieved", [...charges.values()]),
+      meta: { pageCount: 1 },
+    })
+  }
+  if (path === "/settlement" && method === "GET") {
+    return send(res, 200, {
+      ...ok("Settlements retrieved", []),
+      meta: { pageCount: 1 },
+    })
+  }
+  if (path === "/transfer" && method === "GET") {
+    return send(res, 200, {
+      ...ok("Transfers retrieved", [...transfers.values()]),
+      meta: { pageCount: 1 },
+    })
+  }
+  if (path === "/balance" && method === "GET") {
+    return send(
+      res,
+      200,
+      ok("Balances retrieved", [{ currency: "NGN", balance: 1_000_000_000 }])
     )
   }
 
@@ -136,6 +194,8 @@ const server = createServer(async (req, res) => {
       transfer_code: `TRF_e2e_${transferSeq}`,
       reference: body?.reference,
       amount: body?.amount,
+      currency: "NGN",
+      fee_charged: 5000,
     }
     transfers.set(transfer.reference, transfer)
     return send(
@@ -147,17 +207,12 @@ const server = createServer(async (req, res) => {
 
   if (path === "/transfer/finalize_transfer" && method === "POST") {
     if (body?.otp !== GOOD_OTP) return send(res, 400, fail("Invalid OTP"))
-    for (const t of transfers.values()) {
-      if (t.transfer_code === body?.transfer_code) t.status = "success"
-    }
-    return send(
-      res,
-      200,
-      ok("Transfer has been queued", {
-        status: "success",
-        transfer_code: body?.transfer_code,
-      })
+    const t = [...transfers.values()].find(
+      (x) => x.transfer_code === body?.transfer_code
     )
+    if (!t) return send(res, 404, fail("Transfer not found"))
+    t.status = "success"
+    return send(res, 200, ok("Transfer has been queued", { ...t }))
   }
 
   if (path === "/transfer/resend_otp" && method === "POST") {

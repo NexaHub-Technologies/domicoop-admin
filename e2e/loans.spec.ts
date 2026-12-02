@@ -1,9 +1,11 @@
-import { TINY_PNG, api, apiLogin, stub } from "./support/api"
+import { TINY_PNG, api, apiLogin, confirmToken, stub } from "./support/api"
 import { db, profileIdByEmail } from "./support/db"
 import { ACCOUNTS } from "./support/env"
 import {
+  PAYER_STATE,
   PRESIDENT_STATE,
   SECRETARY_STATE,
+  enterPassword,
   expect,
   storedTokens,
   test,
@@ -53,22 +55,24 @@ async function openReview(page: Page, id: string) {
   return dialog
 }
 
-async function insertLoan(status: "approved" | "pending"): Promise<string> {
-  const memberId = await profileIdByEmail(ACCOUNTS.member.email)
+/**
+ * A pending loan for the second member: one person cannot have two open loans,
+ * and the first member's is being paid out.
+ */
+async function insertPendingLoan(): Promise<string> {
+  const memberId = await profileIdByEmail(ACCOUNTS.pending.email)
   const [row] = await db()<Array<{ id: string }>>`
     INSERT INTO loans ${db()({
       member_id: memberId,
-      amount_requested: 20_000,
-      amount_approved: status === "approved" ? 20_000 : null,
-      purpose: `E2E ${status} loan inserted by SQL`,
+      amount_requested: 50_000,
+      purpose: "E2E pending loan inserted by SQL",
       type: "personal",
-      status,
+      status: "pending",
       tenure_months: 3,
       applicant_address: ACCOUNTS.member.address,
       applicant_bank_name: ACCOUNTS.member.bank_name,
       applicant_bank_account: ACCOUNTS.member.bank_account,
       applicant_phone: ACCOUNTS.member.phone,
-      approved_at: status === "approved" ? new Date() : null,
     })}
     RETURNING id`
   return row.id
@@ -135,9 +139,24 @@ test("N3 the secretary signs and proposes terms", async ({ page }) => {
   await openLoans(page)
   const dialog = await openReview(page, loanId)
   await expect(dialog.getByLabel("Tenure (months)")).toHaveValue(String(TENURE))
-  const rate = dialog.getByLabel("Interest Rate (%)")
-  if ((await rate.inputValue()) === "") await rate.fill("5")
+  // The rate is shown, not typed: it is the same for every loan.
+  await expect(dialog.getByTestId("loan-interest-rate")).toContainText("10%")
+
+  // More than the member asked for cannot be signed.
+  const amount = dialog.getByLabel("Amount Approved (₦)")
+  await amount.fill(String(AMOUNT + 1))
+  await expect(
+    dialog.getByRole("button", { name: "Sign & propose terms" })
+  ).toBeDisabled()
+  await amount.fill(String(AMOUNT))
+
   await dialog.getByRole("button", { name: "Sign & propose terms" }).click()
+  // A wrong password signs nothing, and can be tried again.
+  await enterPassword(page, "not-the-password")
+  await expect(
+    page.getByTestId("password-prompt").getByRole("alert")
+  ).toBeVisible()
+  await enterPassword(page)
   await expect(
     page.getByText("Signed. Awaiting the president's signature.")
   ).toBeVisible()
@@ -166,11 +185,12 @@ test("N4 the secretary cannot sign twice", async ({ page }) => {
     {
       method: "POST",
       token: access!,
+      confirm: await confirmToken(access!),
       // With terms, so the server gets past "the first signer sets the terms".
       body: {
         action: "approve",
         amount_approved: AMOUNT,
-        interest_rate: 5,
+        interest_rate: 10,
         tenure_months: TENURE,
       },
     }
@@ -189,6 +209,7 @@ test("N5 the president countersigns and the loan is approved", async ({
   await openLoans(pp)
   const dialog = await openReview(pp, loanId)
   await dialog.getByRole("button", { name: "Countersign & approve" }).click()
+  await enterPassword(pp)
   await expect(dialog).toBeHidden()
   await expect(pp.getByTestId(`loan-row-${loanId}`)).toContainText("approved")
   await president.close()
@@ -222,29 +243,66 @@ test("N5 the president countersigns and the loan is approved", async ({
   expect(head).toBe("%PDF-")
 })
 
-test("N6 disbursement goes through the OTP prompt", async ({ page }) => {
+test("N6 an officer who signed cannot pay the loan out", async ({ page }) => {
   await stub("/__e2e/reset", "POST")
   await openLoans(page)
+  await page
+    .getByTestId(`loan-row-${loanId}`)
+    .getByRole("button", { name: "Disburse" })
+    .click()
+  await enterPassword(page)
+  await expect(page.getByText(/someone else must pay/)).toBeVisible()
+  const calls = await stub<Array<{ path: string }>>("/__e2e/calls")
+  expect(calls.map((c) => c.path)).not.toContain("/transfer")
+})
+
+test("N7 a refused transfer can be tried again, and pays through the OTP prompt", async ({
+  browser,
+}) => {
+  await stub("/__e2e/reset", "POST")
+  const payer = await browser.newContext({ storageState: PAYER_STATE })
+  const page = await payer.newPage()
+  await openLoans(page)
   const row = page.getByTestId(`loan-row-${loanId}`)
+
+  // 1. The bank refuses: nothing was sent, so Disburse is offered again.
+  await stub("/__e2e/fail-next-transfer", "POST")
+  await row.getByRole("button", { name: "Disburse" }).click()
+  await enterPassword(page)
+  await expect(page.getByText(/e2e: bank rejected/)).toBeVisible()
+  await expect(row).toContainText("disbursement failed")
+  await expect
+    .poll(async () => (await loanRow(loanId)).status)
+    .toBe("disbursement_failed")
+
+  // 2. Try again. The password was just entered, so it is not asked again.
   await row.getByRole("button", { name: "Disburse" }).click()
   const otp = page.getByRole("dialog", { name: "Enter transfer OTP" })
   await expect(otp).toBeVisible()
 
-  // 1. A wrong OTP shows an error.
+  // 3. While it waits for the code it cannot be paid again.
+  await otp.getByRole("button", { name: "Cancel" }).click()
+  await expect(row.getByRole("button", { name: "Disburse" })).toHaveCount(0)
+  await expect(row).toContainText("needs the code")
+  await row.getByRole("button", { name: "Enter OTP" }).click()
+
+  // 4. A wrong code shows an error.
   await otp.getByLabel("OTP").fill("000000")
   await otp.getByRole("button", { name: "Confirm transfer" }).click()
   await expect(page.getByText(/Invalid OTP/)).toBeVisible()
 
-  // 2. Resend succeeds.
+  // 5. A new code can be sent.
+  const resent = page.waitForResponse((r) =>
+    r.url().endsWith("/disburse/otp/resend")
+  )
   await otp.getByRole("button", { name: "Resend code" }).click()
-  await expect(page.getByText(/OTP has been resent|fresh OTP/)).toBeVisible()
+  expect((await resent).status()).toBe(200)
 
-  // 3. The right code disburses.
+  // 6. The right code pays.
   await otp.getByLabel("OTP").fill("123456")
   await otp.getByRole("button", { name: "Confirm transfer" }).click()
-  await expect(page.getByText("Loan disbursed successfully.")).toBeVisible()
+  await expect(page.getByText(/Loan disbursed successfully/)).toBeVisible()
   await expect(otp).toBeHidden()
-
   await expect
     .poll(async () => (await loanRow(loanId)).status)
     .toBe("disbursed")
@@ -254,30 +312,20 @@ test("N6 disbursement goes through the OTP prompt", async ({ page }) => {
     await stub<Array<{ method: string; path: string }>>("/__e2e/calls")
   const paths = calls.filter((c) => c.method === "POST").map((c) => c.path)
   expect(paths).toContain("/transferrecipient")
-  expect(paths).toContain("/transfer")
+  expect(paths.filter((p) => p === "/transfer")).toHaveLength(2)
   expect(paths).toContain("/transfer/finalize_transfer")
-})
 
-test("N7 a rejected transfer marks the loan disbursement_failed", async ({
-  page,
-}) => {
-  const id = await insertLoan("approved")
-  await stub("/__e2e/fail-next-transfer", "POST")
-  await openLoans(page)
-  const row = page.getByTestId(`loan-row-${id}`)
-  await row.getByRole("button", { name: "Disburse" }).click()
-  await expect(
-    page.getByText(/e2e: bank rejected|Disbursement failed/)
-  ).toBeVisible()
-  await expect(row).toContainText("disbursement failed")
-  await expect(row.getByRole("button", { name: "Disburse" })).toBeVisible()
-  await expect
-    .poll(async () => (await loanRow(id)).status)
-    .toBe("disbursement_failed")
+  // 7. The ledger has the loan, to the kobo.
+  const [owed] = await db()<Array<{ balance_kobo: string }>>`
+    SELECT balance_kobo FROM ledger_balances WHERE code = ${`1100:${loanId}`}`
+  const [loan] = await db()<Array<{ balance: string }>>`
+    SELECT balance FROM loans WHERE id = ${loanId}`
+  expect(Number(owed.balance_kobo)).toBe(Math.round(Number(loan.balance) * 100))
+  await payer.close()
 })
 
 test("N8 a pending loan is rejected with notes", async ({ page }) => {
-  const id = await insertLoan("pending")
+  const id = await insertPendingLoan()
   const notes = `E2E rejected at ${Date.now()}`
   await openLoans(page)
   const dialog = await openReview(page, id)
@@ -292,21 +340,22 @@ test("N8 a pending loan is rejected with notes", async ({ page }) => {
 test("N9 a signature that loses the race shows the other officer's", async ({
   page,
 }) => {
-  const id = await insertLoan("pending")
+  const id = await insertPendingLoan()
   await openLoans(page)
   const dialog = await openReview(page, id)
   await expect(dialog.getByText("Awaiting signature")).toHaveCount(2)
-  const rate = dialog.getByLabel("Interest Rate (%)")
-  if ((await rate.inputValue()) === "") await rate.fill("5")
-
   // A real race, made repeatable: hold the loan's row lock so the server stops
   // after reading "no signatures yet", record the president's signature, then
   // let go.
-  const refused = page.waitForResponse((r) => r.url().endsWith(`/${id}/sign`))
+  // (The first answer is "enter your password"; the second is the race.)
+  const refused = page.waitForResponse(
+    (r) => r.url().endsWith(`/${id}/sign`) && r.status() === 409
+  )
   await db().begin(async (tx) => {
     const [{ pid }] = await tx<Array<{ pid: number }>>`
       SELECT pg_backend_pid() AS pid FROM loans WHERE id = ${id} FOR UPDATE`
     await dialog.getByRole("button", { name: "Sign & propose terms" }).click()
+    await enterPassword(page)
     await expect
       .poll(
         async () =>
@@ -319,7 +368,7 @@ test("N9 a signature that loses the race shows the other officer's", async ({
     await tx`
       INSERT INTO loan_approvals
         (loan_id, officer_id, officer_role, action, amount_approved, interest_rate, tenure_months)
-      SELECT ${id}, id, 'president', 'approve', 20000, 5, 3
+      SELECT ${id}, id, 'president', 'approve', 50000, 10, 3
         FROM admin_profiles WHERE email = ${ACCOUNTS.president.email}`
   })
 

@@ -9,6 +9,8 @@ export type ContributionPaymentStatus =
   | "pending"
   | "failed"
   | "abandoned"
+  /** The payment was sent back or undone after it counted. */
+  | "reversed"
 
 /**
  * A contribution exactly as `GET /v1/contributions/` returns it:
@@ -70,6 +72,11 @@ export interface ContributionListResponse {
   total: number | null
 }
 
+/**
+ * An admin can only give up on a payment that never arrived. Marking one paid
+ * takes proof and two people: see "Record cash or a bank payment" on the Money
+ * page.
+ */
 export interface UpdateContributionStatusInput {
-  status: "success" | "failed" | "abandoned" | "pending"
+  status: "failed" | "abandoned"
 }

@@ -84,6 +84,8 @@ export interface Member {
   signature_url?: string | null
   registration_window_id?: string | null
   registration_fee_paid?: boolean
+  /** Set when two people agreed this member may join without paying. */
+  registration_fee_waived_at?: string | null
   registration_paid_at?: string | null
   registration_ref?: string | null
 }

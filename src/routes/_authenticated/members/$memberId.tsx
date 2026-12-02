@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -7,7 +7,11 @@ import {
   MoneySend01Icon,
   UserRemove01Icon,
 } from "@hugeicons/core-free-icons"
-import { useMember, useMemberStatement } from "../../../lib/queries"
+import {
+  useMember,
+  useMemberBalances,
+  useMemberStatement,
+} from "../../../lib/queries"
 import { formatNaira } from "../../../lib/money"
 import type {
   MemberStatement,
@@ -72,6 +76,7 @@ function MemberDetailPage() {
 
   const memberQuery = useMember(memberId)
   const statementQuery = useMemberStatement(memberId, year)
+  const balances = useMemberBalances(memberId).data ?? null
 
   const member = memberQuery.data ?? null
   const statement = statementQuery.data ?? null
@@ -264,9 +269,29 @@ function MemberDetailPage() {
               <div className="space-y-1">
                 <DetailRow
                   label="Fees"
-                  value={member.registration_fee_paid ? "Paid" : "Unpaid"}
+                  value={
+                    member.registration_fee_paid
+                      ? "Paid"
+                      : member.registration_fee_waived_at
+                        ? "Waived"
+                        : "Unpaid"
+                  }
                   bold
                 />
+                {!member.registration_fee_paid &&
+                  !member.registration_fee_waived_at && (
+                    <Link
+                      to="/money"
+                      search={{
+                        tab: "requests",
+                        request: "fee_waiver",
+                        member: member.id,
+                      }}
+                      className="inline-block py-2 text-sm font-semibold text-[#003d9a] hover:underline dark:text-[#b2c5ff]"
+                    >
+                      Ask to waive the fee
+                    </Link>
+                  )}
                 {member.registration_paid_at && (
                   <DetailRow
                     label="Paid On"
@@ -315,6 +340,30 @@ function MemberDetailPage() {
               value={formatNaira(statement?.loans.outstanding_balance ?? 0)}
             />
           </div>
+
+          {balances && (
+            <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-700 dark:bg-[#0b1326]">
+              <h3 className="mb-4 text-lg font-bold text-[#191c1e] dark:text-white">
+                Held by the cooperative
+              </h3>
+              <DetailRow label="Savings" value={formatNaira(balances.savings)} />
+              <DetailRow label="Shares" value={formatNaira(balances.shares)} />
+              <DetailRow label="Deposit" value={formatNaira(balances.deposit)} />
+              {balances.dividends > 0 && (
+                <DetailRow
+                  label="Dividends to be paid"
+                  value={formatNaira(balances.dividends)}
+                />
+              )}
+              {balances.owed_back > 0 && (
+                <DetailRow
+                  label="Money to give back"
+                  value={formatNaira(balances.owed_back)}
+                  bold
+                />
+              )}
+            </div>
+          )}
 
           {/* Statement / Activity */}
           <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-700 dark:bg-[#0b1326]">

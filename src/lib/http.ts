@@ -1,3 +1,10 @@
+import {
+  CONFIRM_HEADER,
+  askForConfirmation,
+  clearConfirmation,
+  currentConfirmation,
+  isConfirmationRequired,
+} from "./confirm"
 import { session } from "./session"
 import { endSession } from "./auth-storage"
 
@@ -192,9 +199,9 @@ export async function getFreshToken(): Promise<string | null> {
   return session.getToken()
 }
 
-export async function authedRequest<T>(
+async function sendAuthed<T>(
   path: string,
-  options: Omit<RequestOptions, "token"> = {}
+  options: Omit<RequestOptions, "token">
 ): Promise<T> {
   const token = await session.getToken()
   if (!token) {
@@ -229,5 +236,39 @@ export async function authedRequest<T>(
     })
     session.touch().catch(() => {})
     return result
+  }
+}
+
+/** Money actions carry the password confirmation; reads never need it. */
+function withConfirmation(
+  options: Omit<RequestOptions, "token">
+): Omit<RequestOptions, "token"> {
+  const token = currentConfirmation()
+  if (!token || !options.method || options.method === "GET") return options
+  return {
+    ...options,
+    headers: { ...options.headers, [CONFIRM_HEADER]: token },
+  }
+}
+
+export async function authedRequest<T>(
+  path: string,
+  options: Omit<RequestOptions, "token"> = {}
+): Promise<T> {
+  try {
+    return await sendAuthed<T>(path, withConfirmation(options))
+  } catch (err) {
+    if (!isConfirmationRequired(err)) throw err
+
+    // The server wants the password first. It checks this before doing
+    // anything, so sending the same request again afterwards is safe.
+    clearConfirmation()
+    await askForConfirmation((password) =>
+      sendAuthed("/v1/auth/confirm-password", {
+        method: "POST",
+        body: { password },
+      })
+    )
+    return sendAuthed<T>(path, withConfirmation(options))
   }
 }

@@ -1,6 +1,5 @@
 // GET /reports/summary — nested aggregate per the API contract (§11).
-// Money units differ per section: contributions.total & transactions.total_revenue
-// are KOBO; loans.* and dividends.total_paid are NAIRA (see money.ts).
+// Every amount is in naira.
 export interface ReportSummary {
   year: number
   summary: {
@@ -9,7 +8,7 @@ export interface ReportSummary {
     pending_members: number
   }
   contributions: {
-    total: number // kobo
+    total: number // naira
     count: number
     pending: number
   }
@@ -21,7 +20,7 @@ export interface ReportSummary {
     active: number
   }
   transactions: {
-    total_revenue: number // kobo
+    total_revenue: number // naira
     count: number
   }
   dividends: {

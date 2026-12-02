@@ -303,7 +303,7 @@ function MembersPage() {
 
   const handleUpdateMember = (
     id: string,
-    data: { status?: Member["status"]; member_no?: string }
+    data: { status?: Member["status"] }
   ) =>
     updateMember.mutate(
       { id, data },
@@ -717,7 +717,8 @@ function CreateMemberModal({
   )
 }
 
-// Edit Member Modal — PATCH /members/:id accepts only status + member_no (§4)
+// Edit Member Modal — PATCH /members/:id accepts only the status. The server
+// gives out member numbers when a member is approved.
 function EditMemberModal({
   member,
   onClose,
@@ -726,15 +727,14 @@ function EditMemberModal({
 }: {
   member: Member
   onClose: () => void
-  onSave: (data: { status?: Member["status"]; member_no?: string }) => void
+  onSave: (data: { status?: Member["status"] }) => void
   onApprove?: () => void
 }) {
   const [status, setStatus] = useState<Member["status"]>(member.status)
-  const [memberNo, setMemberNo] = useState(member.member_no ?? "")
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    onSave({ status, member_no: memberNo || undefined })
+    onSave({ status })
   }
 
   return (
@@ -751,15 +751,9 @@ function EditMemberModal({
             <option value="suspended">Suspended</option>
           </select>
         </Field>
-        <Field label="Member No">
-          <input
-            type="text"
-            value={memberNo}
-            onChange={(e) => setMemberNo(e.target.value)}
-            placeholder="DOMICOOP-0007"
-            className={inputCls}
-          />
-        </Field>
+        <p className="text-sm text-slate-500">
+          Member no: {member.member_no ?? "given when approved"}
+        </p>
         <div className="flex flex-wrap gap-3 pt-2">
           {onApprove && (
             <button

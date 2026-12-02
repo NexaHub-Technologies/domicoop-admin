@@ -2,9 +2,9 @@ import type { Member } from "./auth"
 
 // Per the API contract (§4), PATCH /members/:id intentionally does NOT accept
 // `role`. Granting admin is done via POST /admins, never by editing a member.
+// It does not accept `member_no` either: the server gives out the numbers.
 export interface AdminUpdateMemberInput {
   status?: "pending" | "active" | "suspended"
-  member_no?: string
 }
 
 export interface CreateMemberInput {

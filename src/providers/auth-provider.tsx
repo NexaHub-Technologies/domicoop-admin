@@ -9,6 +9,7 @@ import { authApi } from "../lib/api/auth"
 import { adminsApi } from "../lib/api/admins"
 import { session } from "../lib/session"
 import { ApiError } from "../lib/http"
+import { clearConfirmation } from "../lib/confirm"
 import {
   
   SESSION_ENDED_EVENT,
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let fullName = res.user.full_name
         let avatarUrl = res.user.avatar_url
         let officerRole: "secretary" | "president" | null = null
+        let isSuperAdmin = false
         try {
           const profiles = await adminsApi.list()
           const profile = profiles.find((p) => p.email === res.user.email)
@@ -86,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName = profile.full_name
             avatarUrl = profile.avatar_url ?? undefined
             officerRole = profile.officer_role
+            isSuperAdmin = profile.is_super_admin
           }
         } catch {
           // Admin list endpoint unavailable; fall through to login-response values.
@@ -98,6 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           name: fullName || displayNameFromEmail(res.user.email),
           avatar_url: avatarUrl,
           officer_role: officerRole,
+          is_super_admin: isSuperAdmin,
         }
         setStoredUser(adminUser)
         setUser(adminUser)
@@ -120,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // best-effort — clear local state regardless
     }
+    clearConfirmation()
     await session.clearTokens()
     clearStoredAuth()
     setUser(null)

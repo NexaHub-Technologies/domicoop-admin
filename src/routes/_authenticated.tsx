@@ -23,6 +23,7 @@ import {
 } from "../components/ui/sidebar"
 import { AppSidebar } from "../components/app-sidebar"
 import { NotificationBell } from "../components/notification-bell"
+import { PasswordPrompt } from "../components/password-prompt"
 
 export const Route = createFileRoute("/_authenticated")({
   // The session lives in localStorage, so the guard must run on the client.
@@ -113,6 +114,7 @@ function AuthenticatedLayout() {
           </div>
         </main>
       </SidebarInset>
+      <PasswordPrompt />
     </SidebarProvider>
   )
 }

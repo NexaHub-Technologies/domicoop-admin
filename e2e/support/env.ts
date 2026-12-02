@@ -71,6 +71,9 @@ export const ACCOUNTS = {
     email: "e2e-president@example.com",
     name: "E2E President",
   },
+  // Pays loans out: the payer must not be one of the two who signed. Also the
+  // super admin who changes money rules.
+  payer: { email: "e2e-payer@example.com", name: "E2E Payer" },
   reset: { email: "e2e-reset@example.com", name: "E2E Reset Admin" },
   member: {
     email: "e2e-admin-member@example.com",

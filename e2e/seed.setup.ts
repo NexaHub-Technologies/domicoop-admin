@@ -11,6 +11,7 @@ import {
   serverE2eEnv,
 } from "./support/env"
 import {
+  PAYER_STATE,
   PRESIDENT_STATE,
   SECRETARY_STATE,
   signInThroughUi,
@@ -18,7 +19,12 @@ import {
 
 setup.describe.configure({ mode: "serial" })
 
-const ADMINS = [ACCOUNTS.secretary, ACCOUNTS.president, ACCOUNTS.reset]
+const ADMINS = [
+  ACCOUNTS.secretary,
+  ACCOUNTS.president,
+  ACCOUNTS.payer,
+  ACCOUNTS.reset,
+]
 
 async function ensureAdmins() {
   const sql = db()
@@ -68,6 +74,8 @@ async function ensureMembers() {
     })
     expect(created.status, JSON.stringify(created.body)).toBe(200)
     if (m.email === ACCOUNTS.member.email) {
+      await sql`
+        UPDATE profiles SET registration_fee_waived_at = now() WHERE id = ${created.body.id}`
       const approved = await api(`/v1/members/${created.body.id}/approve`, {
         method: "POST",
         token: access_token,
@@ -84,20 +92,63 @@ async function resetState() {
   const p = ACCOUNTS.pending
 
   await sql.begin(async (tx) => {
-    // Offices: only the two e2e officers hold one.
+    // Money records are never deleted in normal use. This owner-only switch
+    // lets the suite clean up after itself, and lasts for this transaction.
+    await tx`SET LOCAL domicoop.maintenance = 'on'`
+
+    // Offices: only the two e2e officers hold one, given long enough ago to
+    // sign. The payer is a super admin.
     await tx`UPDATE admin_profiles SET officer_role = NULL WHERE officer_role IS NOT NULL`
     await tx`UPDATE admin_profiles SET officer_role = 'secretary' WHERE email = ${ACCOUNTS.secretary.email}`
     await tx`UPDATE admin_profiles SET officer_role = 'president' WHERE email = ${ACCOUNTS.president.email}`
+
+    await tx`
+      UPDATE admin_profiles SET office_assigned_at = now() - interval '7 days'
+       WHERE officer_role IS NOT NULL`
+    await tx`
+      UPDATE admin_profiles SET is_super_admin = (email = ${ACCOUNTS.payer.email})
+       WHERE email LIKE 'e2e-%@example.com'`
+    await tx`DELETE FROM money_settings`
+    await tx`INSERT INTO money_settings DEFAULT VALUES`
 
     const members = await tx<Array<{ id: string; email: string }>>`
       SELECT id, email FROM profiles WHERE email IN (${m.email}, ${p.email})`
     const ids = members.map((r) => r.id)
     const memberId = members.find((r) => r.email === m.email)!.id
 
-    // Loans cascade to guarantors, installments and approvals.
+    // Everything these two members' money touched, children first.
+    const refs = (
+      await tx<Array<{ ref: string }>>`
+        SELECT reference AS ref FROM payment_intents WHERE member_id = ANY(${ids}::uuid[])
+        UNION
+        SELECT paystack_ref FROM transactions
+         WHERE member_id = ANY(${ids}::uuid[]) AND paystack_ref IS NOT NULL`
+    ).map((r) => r.ref)
+    const entries = (
+      await tx<Array<{ id: string }>>`
+        SELECT DISTINCT e.id
+          FROM ledger_entries e
+          JOIN ledger_lines l ON l.entry_id = e.id
+          JOIN ledger_accounts a ON a.id = l.account_id
+          LEFT JOIN loans o ON o.id = a.loan_id
+         WHERE a.member_id = ANY(${ids}::uuid[]) OR o.member_id = ANY(${ids}::uuid[])
+            OR e.details->>'reference' = ANY(${refs}::text[])`
+    ).map((r) => r.id)
+    await tx`DELETE FROM ledger_lines WHERE entry_id = ANY(${entries}::uuid[])`
+    await tx`DELETE FROM ledger_entries WHERE id = ANY(${entries}::uuid[])`
+    await tx`
+      DELETE FROM ledger_accounts
+       WHERE member_id = ANY(${ids}::uuid[])
+          OR loan_id IN (SELECT id FROM loans WHERE member_id = ANY(${ids}::uuid[]))`
+    await tx`DELETE FROM payment_cases WHERE member_id = ANY(${ids}::uuid[]) OR reference = ANY(${refs}::text[])`
+    await tx`DELETE FROM payouts WHERE member_id = ANY(${ids}::uuid[])`
+    await tx`DELETE FROM bank_account_changes WHERE member_id = ANY(${ids}::uuid[])`
     await tx`DELETE FROM transactions WHERE member_id = ANY(${ids}::uuid[])`
+    await tx`DELETE FROM payment_intents WHERE member_id = ANY(${ids}::uuid[])`
+    // Loans cascade to guarantors, installments and approvals.
     await tx`DELETE FROM loans WHERE member_id = ANY(${ids}::uuid[])`
     await tx`DELETE FROM contributions WHERE member_id = ANY(${ids}::uuid[])`
+    await tx`DELETE FROM money_requests WHERE member_id = ANY(${ids}::uuid[])`
 
     // created_at = now() keeps both on the first page of /members, which the
     // portal searches client-side.
@@ -112,6 +163,7 @@ async function resetState() {
       UPDATE profiles SET
         full_name = ${p.name}, phone = ${p.phone}, address = ${p.address},
         member_no = NULL, status = 'pending',
+        registration_fee_paid = false, registration_fee_waived_at = NULL,
         created_at = now(), updated_at = now()
       WHERE email = ${p.email}`
 
@@ -171,6 +223,7 @@ setup("save officer sessions", async ({ browser }) => {
   for (const [account, file] of [
     [ACCOUNTS.secretary, SECRETARY_STATE],
     [ACCOUNTS.president, PRESIDENT_STATE],
+    [ACCOUNTS.payer, PAYER_STATE],
   ] as const) {
     await clearAuthRateLimits()
     const context = await browser.newContext()
@@ -185,8 +238,12 @@ setup("save officer sessions", async ({ browser }) => {
     const stored = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("domicoop_auth") ?? "{}")
     )
-    expect(stored.user?.officer_role).toBe(
-      account === ACCOUNTS.secretary ? "secretary" : "president"
+    expect(stored.user?.officer_role ?? null).toBe(
+      account === ACCOUNTS.secretary
+        ? "secretary"
+        : account === ACCOUNTS.president
+          ? "president"
+          : null
     )
     await context.storageState({ path: file })
     await context.close()
