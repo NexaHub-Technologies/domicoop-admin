@@ -1,23 +1,23 @@
 import {
+  Link,
   createFileRoute,
   redirect,
-  Link,
   useRouter,
 } from "@tanstack/react-router"
-import { useAuth } from "../providers/auth-provider"
 import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
-  Mail01Icon,
+  AlertCircleIcon,
+  ArrowRight01Icon,
+  CheckmarkCircle02Icon,
   LockKeyIcon,
+  Mail01Icon,
+  RefreshIcon,
   ViewIcon,
   ViewOffIcon,
-  ArrowRight01Icon,
-  RefreshIcon,
-  AlertCircleIcon,
-  CheckmarkCircle02Icon,
 } from "@hugeicons/core-free-icons"
-import { AuthLayout, AuthField, authInputCls } from "../components/auth-layout"
+import { useAuth } from "../providers/auth-provider"
+import { AuthField, AuthLayout, authInputCls } from "../components/auth-layout"
 import { getStoredAuth } from "../lib/auth-storage"
 
 interface LoginSearch {

@@ -1,7 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useState } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  Delete01Icon,
+  Megaphone01Icon,
+  PencilEdit01Icon,
+} from "@hugeicons/core-free-icons"
 import { notificationsApi } from "../../lib/api/notifications"
 import { ApiError } from "../../lib/http"
+import {
+  useAnnouncements,
+  useCreateAnnouncement,
+  useDeleteAnnouncement,
+  useUpdateAnnouncement,
+} from "../../lib/queries"
 import type {
   Announcement,
   CreateAnnouncementInput,
@@ -12,20 +26,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CardSkeleton } from "@/components/ui/table-skeleton"
-import {
-  useAnnouncements,
-  useCreateAnnouncement,
-  useUpdateAnnouncement,
-  useDeleteAnnouncement,
-} from "../../lib/queries"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  Megaphone01Icon,
-  Delete01Icon,
-  PencilEdit01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/announcements")({
   component: AnnouncementsPage,
@@ -115,7 +115,7 @@ function AnnouncementsTab({
   const updateAnnouncement = useUpdateAnnouncement()
   const deleteAnnouncement = useDeleteAnnouncement()
   const isPending = (id: string) =>
-    (updateAnnouncement.isPending && updateAnnouncement.variables?.id === id) ||
+    (updateAnnouncement.isPending && updateAnnouncement.variables.id === id) ||
     (deleteAnnouncement.isPending && deleteAnnouncement.variables === id)
   const [editing, setEditing] = useState<Announcement | null>(null)
   const [showForm, setShowForm] = useState(false)

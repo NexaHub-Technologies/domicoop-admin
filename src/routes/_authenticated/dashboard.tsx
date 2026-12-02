@@ -1,25 +1,41 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState, useMemo } from "react"
+import { useMemo, useState } from "react"
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts"
+import { HugeiconsIcon  } from "@hugeicons/react"
 import {
-  useReportSummary,
-  useMembers,
-  useLoans,
+  ArrowRight01Icon,
+  AuctionIcon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  FilterHorizontalIcon,
+  Message02Icon,
+  MoneySend01Icon,
+  PencilEdit01Icon,
+  Task01Icon,
+  UserGroupIcon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons"
+import {
   useContributions,
-  useUpdateMember,
   useCreateMember,
+  useLoans,
+  useMembers,
+  useReportSummary,
+  useUpdateMember,
 } from "../../lib/queries"
 import { formatNaira } from "../../lib/money"
-import { Skeleton } from "@/components/ui/skeleton"
-import type { Member } from "../../lib/types/auth"
 import { loanMemberName } from "../../lib/types/loans"
-import type { Contribution } from "../../lib/types/contributions"
 import { contributionMemberName } from "../../lib/types/contributions"
+import type { Member } from "../../lib/types/auth"
+import type { Contribution } from "../../lib/types/contributions"
+import type {IconSvgElement} from "@hugeicons/react";
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -35,21 +51,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import { Bar, BarChart, XAxis, YAxis, ResponsiveContainer } from "recharts"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
-import {
-  UserGroupIcon,
-  MoneySend01Icon,
-  Task01Icon,
-  Message02Icon,
-  FilterHorizontalIcon,
-  ArrowRight01Icon,
-  AuctionIcon,
-  PencilEdit01Icon,
-  ViewIcon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardPage,
@@ -78,9 +79,9 @@ function getInitials(name: string): string {
 type ChartPoint = { month: string; amount: number }
 
 function aggregateContributions(
-  contributions: Contribution[],
+  contributions: Array<Contribution>,
   monthsBack: number
-): ChartPoint[] {
+): Array<ChartPoint> {
   const groups = new Map<string, number>()
   const now = new Date()
   for (let i = monthsBack - 1; i >= 0; i--) {
@@ -107,9 +108,9 @@ function aggregateContributions(
 }
 
 function computeChartData(
-  contributions: Contribution[],
+  contributions: Array<Contribution>,
   range: TimeRange
-): ChartPoint[] {
+): Array<ChartPoint> {
   const months = range === "6M" ? 6 : range === "1Y" ? 12 : 24
   return aggregateContributions(contributions, months)
 }
@@ -132,11 +133,11 @@ function mapContributionActivity(c: Contribution) {
     type: "contribution",
     message: `${contributionMemberName(c)} — ${formatNaira(c.amount)} (${c.payment_status})`,
     time: relativeTime(c.created_at),
-    priority: (c.amount > 10000 ? "high" : "normal") as "high" | "normal",
+    priority: (c.amount > 10000 ? "high" : "normal"),
   }
 }
 
-function exportMembersToCSV(members: Member[]): string {
+function exportMembersToCSV(members: Array<Member>): string {
   const headers = ["ID", "Name", "Email", "Status", "Join Date"]
   const rows = members.map((m) => [
     m.id,
@@ -204,7 +205,7 @@ function DashboardPage() {
   const updateMember = useUpdateMember()
   const createMember = useCreateMember()
   const isMemberPending = (id: string) =>
-    updateMember.isPending && updateMember.variables?.id === id
+    updateMember.isPending && updateMember.variables.id === id
   const addingMember = createMember.isPending
 
   // UI state
@@ -450,7 +451,7 @@ function DashboardPage() {
               </CardDescription>
             </div>
             <div className="flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-              {(["6M", "1Y", "ALL"] as TimeRange[]).map((range) => (
+              {(["6M", "1Y", "ALL"] as Array<TimeRange>).map((range) => (
                 <button
                   key={range}
                   onClick={() => setTimeRange(range)}

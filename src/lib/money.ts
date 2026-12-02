@@ -11,6 +11,9 @@ const NGN_WHOLE = new Intl.NumberFormat("en-NG", {
 })
 
 /** Format an amount in NAIRA. */
-export function formatNaira(amount: number, whole = false): string {
+export function formatNaira(
+  amount: number | null | undefined,
+  whole = false
+): string {
   return `₦${(whole ? NGN_WHOLE : NGN).format(amount ?? 0)}`
 }

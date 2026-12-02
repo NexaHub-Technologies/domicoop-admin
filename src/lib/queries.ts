@@ -1,8 +1,8 @@
 import {
+  
   useMutation,
   useQuery,
-  useQueryClient,
-  type QueryClient,
+  useQueryClient
 } from "@tanstack/react-query"
 import { ApiError } from "./http"
 import { queryKeys } from "./query-client"
@@ -16,6 +16,7 @@ import { registrationApi } from "./api/registration"
 import { reportsApi } from "./api/reports"
 import { messagesApi } from "./api/messages"
 import { notificationsApi } from "./api/notifications"
+import type {QueryClient} from "@tanstack/react-query";
 import type { Member } from "./types/auth"
 import type { Contribution } from "./types/contributions"
 import type { Announcement } from "./types/announcements"
@@ -250,7 +251,7 @@ export function useUpdateAnnouncement() {
       })
       qc.setQueryData(
         queryKeys.announcements(),
-        (old: Announcement[] | undefined) =>
+        (old: Array<Announcement> | undefined) =>
           old?.map((a) => (a.id === id ? { ...a, ...data } : a))
       )
       return { previous }
@@ -272,7 +273,7 @@ export function useDeleteAnnouncement() {
       })
       qc.setQueryData(
         queryKeys.announcements(),
-        (old: Announcement[] | undefined) => old?.filter((a) => a.id !== id)
+        (old: Array<Announcement> | undefined) => old?.filter((a) => a.id !== id)
       )
       return { previous }
     },
@@ -432,7 +433,7 @@ export function useReportSummary() {
 
 // ------------------------------------------------------------------ utils --
 
-type Snapshot = { previous: [readonly unknown[], unknown][] }
+type Snapshot = { previous: Array<[ReadonlyArray<unknown>, unknown]> }
 
 /**
  * Restore whatever the optimistic update overwrote.
@@ -442,7 +443,7 @@ type Snapshot = { previous: [readonly unknown[], unknown][] }
  * what makes rollback work even if the component unmounted mid-flight.
  */
 function rollback(qc: QueryClient, ctx: unknown) {
-  const snapshot = ctx as Snapshot | undefined
+  const snapshot = ctx as Partial<Snapshot> | undefined
   snapshot?.previous?.forEach(([key, data]) =>
     qc.setQueryData(key as never, data as never)
   )
@@ -465,7 +466,7 @@ async function optimisticallyPatchMember(
       data: old.data.map((m: Member) => (m.id === id ? { ...m, ...patch } : m)),
     }
   })
-  return { previous: previous as Snapshot["previous"] }
+  return { previous: previous }
 }
 
 /** The server's row is authoritative — it carries fields the guess could not know. */

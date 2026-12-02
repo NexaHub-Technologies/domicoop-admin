@@ -19,7 +19,7 @@ export function TableSkeleton({
 }: {
   rows?: number
   cols: number
-  widths?: string[]
+  widths?: Array<string>
 }) {
   return (
     <>

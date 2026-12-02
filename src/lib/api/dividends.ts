@@ -1,11 +1,11 @@
 import { authedRequest } from "../http"
 import type {
-  DividendsListResponse,
-  PreviewDividendInput,
-  PreviewDividendResponse,
   DistributeDividendInput,
   DistributeDividendResponse,
+  DividendsListResponse,
   GetDividendsParams,
+  PreviewDividendInput,
+  PreviewDividendResponse,
 } from "../types/dividends"
 
 export const dividendsApi = {

@@ -66,7 +66,7 @@ export interface GetContributionsParams {
 }
 
 export interface ContributionListResponse {
-  data: Contribution[]
+  data: Array<Contribution>
   total: number | null
 }
 

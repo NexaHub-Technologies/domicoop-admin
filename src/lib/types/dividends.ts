@@ -18,7 +18,7 @@ export interface Dividend {
 }
 
 export interface DividendsListResponse {
-  data: Dividend[]
+  data: Array<Dividend>
   total: null
 }
 
@@ -41,15 +41,15 @@ export interface PreviewDividendResponse {
   total_amount: number // naira
   total_members: number
   grand_total_contributions: number // naira
-  preview: DividendPreviewEntry[]
+  preview: Array<DividendPreviewEntry>
 }
 
 export interface DistributeDividendInput {
   year: number
-  dividends: {
+  dividends: Array<{
     member_id: string
     amount: number // naira
-  }[]
+  }>
 }
 
 // POST /dividends/distribute — per-member outcome; not transactional.
@@ -61,7 +61,7 @@ export interface DistributeResultEntry {
 }
 
 export interface DistributeDividendResponse {
-  results: DistributeResultEntry[]
+  results: Array<DistributeResultEntry>
 }
 
 export interface GetDividendsParams {

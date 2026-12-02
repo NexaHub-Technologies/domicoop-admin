@@ -1,6 +1,7 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router"
 import { routeTree } from "./routeTree.gen"
-import { getStoredAuth, type StoredAuth } from "./lib/auth-storage"
+import {  getStoredAuth } from "./lib/auth-storage"
+import type {StoredAuth} from "./lib/auth-storage";
 
 interface RouterContext {
   auth: StoredAuth

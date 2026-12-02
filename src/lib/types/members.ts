@@ -17,7 +17,7 @@ export interface CreateMemberInput {
 }
 
 export interface PaginatedMembersResponse {
-  data: Member[]
+  data: Array<Member>
   total: number | null
   page: number
   limit: number

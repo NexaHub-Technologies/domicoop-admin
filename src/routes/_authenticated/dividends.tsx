@@ -1,25 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useState, useMemo } from "react"
-import { dividendsApi } from "../../lib/api/dividends"
-import { useDividends } from "../../lib/queries"
+import { useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../components/data-table"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  CalculatorIcon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+} from "@hugeicons/core-free-icons"
+import { dividendsApi } from "../../lib/api/dividends"
+import { useDividends } from "../../lib/queries"
+import { DataTable } from "../../components/data-table"
 import { ApiError } from "../../lib/http"
+import { formatNaira } from "../../lib/money"
+import type { dataTableFeatures } from "../../components/data-table";
 import type {
   Dividend,
   PreviewDividendResponse,
 } from "../../lib/types/dividends"
-import { formatNaira } from "../../lib/money"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  CalculatorIcon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/dividends")({
   component: DividendsPage,

@@ -1,15 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useState, useMemo, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { createColumnHelper } from "@tanstack/react-table"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  Download04Icon,
+  FilterHorizontalIcon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons"
 import { ApiError } from "../../lib/http"
-import type {
-  Contribution,
-  UpdateContributionStatusInput,
-} from "../../lib/types/contributions"
 import {
   contributionMemberName,
   contributionMemberNo,
 } from "../../lib/types/contributions"
 import { formatNaira } from "../../lib/money"
+import {
+  useContributions,
+  useUpdateContributionStatus,
+} from "../../lib/queries"
+import { DataTable } from "../../components/data-table"
+import type {
+  Contribution,
+  UpdateContributionStatusInput,
+} from "../../lib/types/contributions"
+import type { dataTableFeatures } from "../../components/data-table";
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,22 +37,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  useContributions,
-  useUpdateContributionStatus,
-} from "../../lib/queries"
-import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../components/data-table"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  Download04Icon,
-  FilterHorizontalIcon,
-  Search01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-  ArrowRight01Icon,
-  ArrowLeft01Icon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/contributions")({
   component: ContributionsPage,
@@ -273,7 +274,7 @@ function ReviewContributionDialog({
                 "pending",
                 "failed",
                 "abandoned",
-              ] as ContributionStatus[]
+              ] as Array<ContributionStatus>
             ).map((s) => (
               <button
                 key={s}
@@ -341,7 +342,7 @@ function ContributionsPage() {
 
   const updateStatus = useUpdateContributionStatus()
   const isPending = (id: string) =>
-    updateStatus.isPending && updateStatus.variables?.id === id
+    updateStatus.isPending && updateStatus.variables.id === id
 
   // status/year filters reset to page 1
   useEffect(() => {
@@ -476,7 +477,7 @@ function ContributionsPage() {
               "pending",
               "failed",
               "abandoned",
-            ] as StatusFilter[]
+            ] as Array<StatusFilter>
           ).map((s) => (
             <button
               key={s}

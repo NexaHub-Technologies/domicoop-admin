@@ -1,31 +1,42 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useState, useMemo, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { createColumnHelper } from "@tanstack/react-table"
+import { HugeiconsIcon } from "@hugeicons/react"
 import {
-  useLoans,
-  useLoanDetail,
-  useProcessLoan,
-  useSignLoan,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  BankIcon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  MoneySend01Icon,
+  Task01Icon,
+} from "@hugeicons/core-free-icons"
+import {
   useDisburseLoan,
   useFinalizeDisbursement,
+  useLoanDetail,
+  useLoans,
+  useProcessLoan,
   useResendDisbursementOtp,
+  useSignLoan,
 } from "../../lib/queries"
-import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../components/data-table"
+import { DataTable } from "../../components/data-table"
 import { ApiError } from "../../lib/http"
-import type {
-  Loan,
-  ProcessLoanInput,
-  SignLoanInput,
-  OfficerRole,
-} from "../../lib/types/loans"
 import {
-  MIN_TENURE_MONTHS,
   MAX_TENURE_MONTHS,
+  MIN_TENURE_MONTHS,
   loanMemberName,
   loanMemberNo,
 } from "../../lib/types/loans"
 import { formatNaira } from "../../lib/money"
 import { useAuth } from "../../providers/auth-provider"
+import type { dataTableFeatures } from "../../components/data-table";
+import type {
+  Loan,
+  OfficerRole,
+  ProcessLoanInput,
+  SignLoanInput,
+} from "../../lib/types/loans"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,16 +48,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { CardSkeleton } from "@/components/ui/table-skeleton"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  BankIcon,
-  MoneySend01Icon,
-  Task01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-  ArrowRight01Icon,
-  ArrowLeft01Icon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/loans")({
   component: LoansPage,
@@ -459,7 +460,7 @@ function LoansPage() {
             "approved",
             "disbursed",
             "rejected",
-          ] as StatusFilter[]
+          ] as Array<StatusFilter>
         ).map((s) => (
           <button
             key={s}
@@ -879,7 +880,7 @@ function ReviewLoanModal({
   const approvals = (detail?.loan_approvals ?? []).filter(
     (a) => a.action === "approve"
   )
-  const proposed = approvals[0] ?? null
+  const proposed = approvals.at(0) ?? null
   const signedRoles = new Set(approvals.map((a) => a.officer_role))
   const iHaveSigned = officerRole ? signedRoles.has(officerRole) : false
   const bothSigned =
@@ -983,7 +984,7 @@ function ReviewLoanModal({
                 Part C — Officer sign-off
               </p>
               <div className="flex flex-wrap gap-4">
-                {(["secretary", "president"] as OfficerRole[]).map((role) => {
+                {(["secretary", "president"] as Array<OfficerRole>).map((role) => {
                   const a = approvals.find((x) => x.officer_role === role)
                   return (
                     <div key={role} className="flex items-center gap-2">
