@@ -54,7 +54,7 @@ export interface AuthResponse {
 
 export interface Member {
   id: string
-  member_no: string
+  member_no: string | null
   email: string
   full_name: string
   phone: string

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons"
 import { Logo } from "../components/logo"
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/privacy")({
 const LAST_UPDATED = "3 July 2026"
 const CONTACT_EMAIL = "domicorp14@gmail.com"
 
-const SECTIONS: { id: string; title: string }[] = [
+const SECTIONS: Array<{ id: string; title: string }> = [
   { id: "overview", title: "Overview" },
   { id: "data-we-collect", title: "Information we collect" },
   { id: "how-we-use", title: "How we use your information" },
@@ -370,7 +370,7 @@ function A({ href, children }: { href: string; children: React.ReactNode }) {
   )
 }
 
-function List({ items }: { items: string[] }) {
+function List({ items }: { items: Array<string> }) {
   return (
     <ul className="space-y-2">
       {items.map((item, i) => (

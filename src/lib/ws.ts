@@ -17,7 +17,7 @@ export interface NotificationFrame {
 
 interface ConnectedFrame {
   type: "connected"
-  channels: string[]
+  channels?: Array<string>
 }
 
 type ServerFrame = NotificationFrame | ConnectedFrame | { type: string }
@@ -31,7 +31,7 @@ function wsUrlFromApiBase(token: string): string | null {
 
 export interface NotificationSocketHandlers {
   onNotification: (frame: NotificationFrame) => void
-  onConnected?: (channels: string[]) => void
+  onConnected?: (channels: Array<string>) => void
 }
 
 // Small reconnecting WebSocket wrapper. `getToken` is called on every (re)connect

@@ -7,8 +7,8 @@ import type {
 
 export const adminsApi = {
   // GET /admins → array of admins
-  list: async (): Promise<AdminProfile[]> => {
-    return authedRequest<AdminProfile[]>("/v1/admins")
+  list: async (): Promise<Array<AdminProfile>> => {
+    return authedRequest<Array<AdminProfile>>("/v1/admins")
   },
 
   // POST /admins → 201 { id, email, full_name }

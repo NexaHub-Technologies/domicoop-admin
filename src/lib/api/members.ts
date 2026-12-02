@@ -3,8 +3,8 @@ import type { Member } from "../types/auth"
 import type {
   AdminUpdateMemberInput,
   CreateMemberInput,
-  PaginatedMembersResponse,
   MemberStatement,
+  PaginatedMembersResponse,
 } from "../types/members"
 
 export const membersApi = {
@@ -51,8 +51,8 @@ export const membersApi = {
    * only ever sees the current 25 rows. This endpoint is unpaginated by
    * design: the queue is meant to be worked through and drained.
    */
-  getPendingApplications: async (): Promise<Member[]> => {
-    return authedRequest<Member[]>("/v1/members/applications/pending")
+  getPendingApplications: async (): Promise<Array<Member>> => {
+    return authedRequest<Array<Member>>("/v1/members/applications/pending")
   },
 
   approve: async (id: string): Promise<Member> => {

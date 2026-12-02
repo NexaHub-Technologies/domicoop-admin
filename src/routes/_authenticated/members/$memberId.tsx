@@ -1,19 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowLeft01Icon,
+  BankIcon,
+  MoneySend01Icon,
+  UserRemove01Icon,
+} from "@hugeicons/core-free-icons"
 import { useMember, useMemberStatement } from "../../../lib/queries"
+import { formatNaira } from "../../../lib/money"
 import type {
   MemberStatement,
   StatementEntry,
 } from "../../../lib/types/members"
-import { formatNaira } from "../../../lib/money"
 import { Skeleton } from "@/components/ui/skeleton"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  ArrowLeft01Icon,
-  UserRemove01Icon,
-  MoneySend01Icon,
-  BankIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/members/$memberId")({
   component: MemberDetailPage,

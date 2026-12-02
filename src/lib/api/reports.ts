@@ -1,5 +1,5 @@
 import { authedRequest } from "../http"
-import type { ReportSummary, GetReportParams } from "../types/reports"
+import type { GetReportParams, ReportSummary } from "../types/reports"
 
 export const reportsApi = {
   getSummary: async (params?: GetReportParams): Promise<ReportSummary> => {

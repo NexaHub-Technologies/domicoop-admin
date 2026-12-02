@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError, authedRequest, getFreshToken } from "./http"
 import { session } from "./session"
-import { getStoredAuth, setStoredUser, AUTH_STORAGE_KEY } from "./auth-storage"
+import { AUTH_STORAGE_KEY, getStoredAuth, setStoredUser } from "./auth-storage"
 
 /**
  * Minimal browser storage — vitest runs in node, where neither `window` nor

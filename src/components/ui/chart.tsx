@@ -149,12 +149,12 @@ function ChartTooltipContent({
       return null
     }
 
-    const [item] = payload
+    const item = payload.at(0)
     const key = `${labelKey ?? item?.dataKey ?? item?.name ?? "value"}`
     const itemConfig = getPayloadConfigFromPayload(config, item, key)
     const value =
       !labelKey && typeof label === "string"
-        ? (config[label]?.label ?? label)
+        ? ((config as Partial<ChartConfig>)[label]?.label ?? label)
         : itemConfig?.label
 
     if (labelFormatter) {
@@ -210,7 +210,7 @@ function ChartTooltipContent({
                   indicator === "dot" && "items-center"
                 )}
               >
-                {formatter && item?.value !== undefined && item.name ? (
+                {formatter && item.value !== undefined && item.name ? (
                   formatter(item.value, item.name, item, index, item.payload)
                 ) : (
                   <>

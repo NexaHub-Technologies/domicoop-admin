@@ -1,14 +1,14 @@
 import { authedRequest } from "../http"
 import type {
-  RegistrationWindow,
   CreateRegistrationWindowInput,
-  UpdateRegistrationWindowInput,
   RegistrationApplicant,
+  RegistrationWindow,
+  UpdateRegistrationWindowInput,
 } from "../types/registration"
 
 export const registrationApi = {
-  listWindows: async (): Promise<RegistrationWindow[]> => {
-    return authedRequest<RegistrationWindow[]>("/v1/registration/windows")
+  listWindows: async (): Promise<Array<RegistrationWindow>> => {
+    return authedRequest<Array<RegistrationWindow>>("/v1/registration/windows")
   },
 
   createWindow: async (
@@ -48,8 +48,8 @@ export const registrationApi = {
     )
   },
 
-  listApplications: async (id: string): Promise<RegistrationApplicant[]> => {
-    return authedRequest<RegistrationApplicant[]>(
+  listApplications: async (id: string): Promise<Array<RegistrationApplicant>> => {
+    return authedRequest<Array<RegistrationApplicant>>(
       `/v1/registration/windows/${id}/applications`
     )
   },

@@ -1,41 +1,42 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { useState, useMemo } from "react"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useMemo, useState } from "react"
+import { createColumnHelper } from "@tanstack/react-table"
+import { Bar, BarChart, ResponsiveContainer, XAxis } from "recharts"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  FilterHorizontalIcon,
+  Megaphone01Icon,
+  PencilEdit01Icon,
+  Search01Icon,
+  Task01Icon,
+  UserAdd01Icon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons"
 import { notificationsApi } from "../../../lib/api/notifications"
 import { ApiError } from "../../../lib/http"
+import { DataTable } from "../../../components/data-table"
+import {
+  useApproveMember,
+  useCreateMember,
+  useMembers,
+  usePendingApplications,
+  useUpdateMember,
+} from "../../../lib/queries"
+import type { dataTableFeatures } from "../../../components/data-table";
 import type { Member } from "../../../lib/types/auth"
 import type { CreateMemberInput } from "../../../lib/types/members"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../../components/data-table"
 import { Button } from "@/components/ui/button"
-import {
-  useMembers,
-  usePendingApplications,
-  useApproveMember,
-  useUpdateMember,
-  useCreateMember,
-} from "../../../lib/queries"
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import { Bar, BarChart, ResponsiveContainer, XAxis } from "recharts"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  UserAdd01Icon,
-  FilterHorizontalIcon,
-  PencilEdit01Icon,
-  ViewIcon,
-  Task01Icon,
-  Megaphone01Icon,
-  Search01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-  ArrowRight01Icon,
-  ArrowLeft01Icon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/members/")({
   component: MembersPage,
@@ -62,7 +63,7 @@ function getInitials(name: string): string {
 }
 
 // Membership growth over the last 6 months, from members' created_at.
-function computeGrowth(members: Member[]) {
+function computeGrowth(members: Array<Member>) {
   const groups = new Map<string, number>()
   const now = new Date()
   for (let i = 5; i >= 0; i--) {
@@ -253,7 +254,7 @@ function MembersPage() {
   const createMember = useCreateMember()
   const isPending = (id: string) =>
     (approveMember.isPending && approveMember.variables === id) ||
-    (updateMember.isPending && updateMember.variables?.id === id)
+    (updateMember.isPending && updateMember.variables.id === id)
 
   const columns = useMemberColumns(
     (id) => handleApprove(id),
@@ -402,7 +403,7 @@ function MembersPage() {
             />
             <span>Status:</span>
           </div>
-          {(["all", "active", "pending", "suspended"] as StatusFilter[]).map(
+          {(["all", "active", "pending", "suspended"] as Array<StatusFilter>).map(
             (status) => (
               <button
                 key={status}

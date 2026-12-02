@@ -6,8 +6,8 @@ import type {
 } from "../types/announcements"
 
 export const announcementsApi = {
-  getAll: async (): Promise<Announcement[]> => {
-    return authedRequest<Announcement[]>("/v1/announcements/all")
+  getAll: async (): Promise<Array<Announcement>> => {
+    return authedRequest<Array<Announcement>>("/v1/announcements/all")
   },
 
   create: async (data: CreateAnnouncementInput): Promise<Announcement> => {
