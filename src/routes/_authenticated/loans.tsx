@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createColumnHelper } from "@tanstack/react-table"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -235,9 +235,12 @@ function LoansPage() {
     type: "success" | "error"
   } | null>(null)
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const showToast = (message: string, type: "success" | "error") => {
+    // Stop the previous message's timer, or it would hide this one early.
+    clearTimeout(toastTimer.current)
     setToast({ message, type })
-    setTimeout(() => setToast(null), 4000)
+    toastTimer.current = setTimeout(() => setToast(null), 4000)
   }
 
   const loansQuery = useLoans(
