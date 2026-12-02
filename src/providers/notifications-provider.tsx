@@ -1,15 +1,16 @@
 import {
   createContext,
+  useCallback,
   useContext,
-  useState,
   useEffect,
   useRef,
-  useCallback,
+  useState,
 } from "react"
 import { notificationsApi } from "../lib/api/notifications"
 import { getFreshToken } from "../lib/http"
-import { NotificationSocket, type NotificationFrame } from "../lib/ws"
+import {  NotificationSocket } from "../lib/ws"
 import { useAuth } from "./auth-provider"
+import type {NotificationFrame} from "../lib/ws";
 
 export interface LiveNotification {
   id: string
@@ -22,7 +23,7 @@ export interface LiveNotification {
 }
 
 interface NotificationsContextType {
-  notifications: LiveNotification[]
+  notifications: Array<LiveNotification>
   unreadCount: number
   markAllRead: () => Promise<void>
   refresh: () => Promise<void>
@@ -40,7 +41,7 @@ export function NotificationsProvider({
   children: React.ReactNode
 }) {
   const { isAuthenticated } = useAuth()
-  const [notifications, setNotifications] = useState<LiveNotification[]>([])
+  const [notifications, setNotifications] = useState<Array<LiveNotification>>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const socketRef = useRef<NotificationSocket | null>(null)
 

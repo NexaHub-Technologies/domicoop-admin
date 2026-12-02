@@ -2,4 +2,15 @@
 
 import { tanstackConfig } from "@tanstack/eslint-config"
 
-export default [...tanstackConfig]
+export default [
+  // Build and test output, not source.
+  {
+    ignores: [
+      ".output/**",
+      ".vercel/**",
+      "playwright-report/**",
+      "test-results/**",
+    ],
+  },
+  ...tanstackConfig,
+]

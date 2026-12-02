@@ -1,12 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useState } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  Delete01Icon,
+  SecurityIcon,
+  Settings01Icon,
+  Shield01Icon,
+  UserAdd01Icon,
+  UserGroupIcon,
+} from "@hugeicons/core-free-icons"
 import { authApi } from "../../lib/api/auth"
 import {
   useAdmins,
   useCreateAdmin,
+  useNotificationPreferences,
   useRevokeAdmin,
   useSetOfficerRole,
-  useNotificationPreferences,
   useUpdateNotificationPreferences,
 } from "../../lib/queries"
 import { ApiError } from "../../lib/http"
@@ -24,17 +35,6 @@ import { Button } from "@/components/ui/button"
 import { CardSkeleton } from "@/components/ui/table-skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  Settings01Icon,
-  SecurityIcon,
-  UserGroupIcon,
-  Shield01Icon,
-  UserAdd01Icon,
-  Delete01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,

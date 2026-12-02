@@ -1,13 +1,13 @@
 import { authedRequest } from "../http"
 import type {
+  DisburseResult,
+  GetLoansParams,
   Loan,
   LoanDetail,
+  LoanListResponse,
+  ProcessLoanInput,
   SignLoanInput,
   SignLoanResponse,
-  ProcessLoanInput,
-  GetLoansParams,
-  LoanListResponse,
-  DisburseResult,
 } from "../types/loans"
 
 export const loansApi = {

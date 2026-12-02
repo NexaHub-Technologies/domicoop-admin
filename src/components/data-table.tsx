@@ -2,19 +2,25 @@ import { useState } from "react"
 import {
   columnFilteringFeature,
   createFilteredRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
   filterFn_includesString,
+  globalFilteringFeature,
+  rowPaginationFeature,
+  rowSortingFeature,
   sortFn_alphanumeric,
   sortFn_basic,
   sortFn_datetime,
   sortFn_text,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  globalFilteringFeature,
-  rowPaginationFeature,
-  rowSortingFeature,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  ArrowUpDownIcon,
+} from "@hugeicons/core-free-icons"
 import {
   Table,
   TableBody,
@@ -25,12 +31,6 @@ import {
 } from "@/components/ui/table"
 import { TableSkeleton } from "@/components/ui/table-skeleton"
 import { Button } from "@/components/ui/button"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  ArrowUpDownIcon,
-} from "@hugeicons/core-free-icons"
 
 /**
  * Features this app's tables use, registered once.
@@ -91,8 +91,8 @@ export function DataTable<T extends { id: string }>({
 }: {
   // `columns` must be built with the module's column helper and memoised by the
   // caller — a fresh array each render re-creates the table.
-  columns: any[]
-  data: T[]
+  columns: Array<any>
+  data: Array<T>
   loading?: boolean
   error?: string | null
   globalFilter?: string
@@ -102,7 +102,7 @@ export function DataTable<T extends { id: string }>({
   /** `data-testid` for a row, where role/text queries can't single one out. */
   rowTestId?: (row: T) => string
   onRowClick?: (row: T) => void
-  skeletonWidths?: string[]
+  skeletonWidths?: Array<string>
 }) {
   const [sorting, setSorting] = useState<any>([])
 

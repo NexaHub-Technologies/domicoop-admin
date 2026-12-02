@@ -2,10 +2,11 @@
  * Rendering needs a DOM.
  * @vitest-environment jsdom
  */
-import { describe, it, expect, afterEach } from "vitest"
-import { render, screen, within, cleanup, fireEvent } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "./data-table"
+import { DataTable } from "./data-table"
+import type { dataTableFeatures } from "./data-table";
 
 type Row = { id: string; name: string; amount: number }
 
@@ -15,7 +16,7 @@ const columns = helper.columns([
   helper.accessor("amount", { header: "Amount" }),
 ])
 
-const data: Row[] = [
+const data: Array<Row> = [
   { id: "1", name: "Charlie", amount: 300 },
   { id: "2", name: "Alice", amount: 100 },
   { id: "3", name: "Bob", amount: 200 },
@@ -26,7 +27,7 @@ function bodyNames() {
   const body = document.querySelector("tbody")!
   return within(body)
     .getAllByRole("row")
-    .map((r) => r.querySelectorAll("td")[0]?.textContent)
+    .map((r) => r.querySelector("td")?.textContent)
 }
 
 // vitest is not running with `globals`, so Testing Library's automatic
@@ -94,7 +95,7 @@ describe("DataTable (TanStack Table v9)", () => {
       />,
     )
     const rows = within(document.querySelector("tbody")!).getAllByRole("row")
-    expect(rows[1]!.className).toContain("opacity-50")
-    expect(rows[0]!.className).not.toContain("opacity-50")
+    expect(rows[1].className).toContain("opacity-50")
+    expect(rows[0].className).not.toContain("opacity-50")
   })
 })

@@ -8,7 +8,7 @@ export interface Message {
   body: string
   status: MessageStatus
   admin_id?: string
-  replies?: MessageReply[]
+  replies?: Array<MessageReply>
   created_at: string
   updated_at: string
 }
@@ -29,7 +29,7 @@ export interface UpdateMessageStatusInput {
 }
 
 export interface MessagesListResponse {
-  data: Message[]
+  data: Array<Message>
   total: number | null
 }
 

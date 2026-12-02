@@ -46,7 +46,8 @@ export interface Loan {
   amount_requested: number
   amount_approved: number | null
   purpose: string
-  type: LoanType
+  /** Can be empty on older rows. */
+  type: LoanType | null
   status: LoanStatus
   interest_rate: number | null
   tenure_months: number | null
@@ -88,7 +89,7 @@ export interface GetLoansParams {
 }
 
 export interface LoanListResponse {
-  data: Loan[]
+  data: Array<Loan>
   total: number | null
 }
 
@@ -166,7 +167,7 @@ export interface SignLoanInput {
 
 export interface SignLoanResponse {
   loan: Loan
-  signatures: OfficerRole[]
+  signatures: Array<OfficerRole>
   /** The office still to sign, or null once both have. */
   awaiting: OfficerRole | null
   message: string
@@ -184,7 +185,7 @@ export interface LoanDetail extends Loan {
   approved_at: string | null
   bond_url: string | null
   bond_cancelled_at: string | null
-  loan_guarantors: LoanGuarantor[]
-  loan_installments: LoanInstallment[]
-  loan_approvals: LoanApproval[]
+  loan_guarantors: Array<LoanGuarantor>
+  loan_installments: Array<LoanInstallment>
+  loan_approvals: Array<LoanApproval>
 }

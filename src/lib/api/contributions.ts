@@ -1,8 +1,8 @@
 import { authedRequest } from "../http"
 import type {
   Contribution,
-  GetContributionsParams,
   ContributionListResponse,
+  GetContributionsParams,
   UpdateContributionStatusInput,
 } from "../types/contributions"
 

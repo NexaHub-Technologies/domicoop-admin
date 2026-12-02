@@ -1,10 +1,10 @@
 import { authedRequest } from "../http"
 import type {
+  GetMessagesParams,
   Message,
+  MessagesListResponse,
   ReplyToMessageInput,
   UpdateMessageStatusInput,
-  MessagesListResponse,
-  GetMessagesParams,
 } from "../types/messages"
 
 export const messagesApi = {
