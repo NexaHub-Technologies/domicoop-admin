@@ -151,7 +151,7 @@ test("M5 the loan's payout is listed with who paid it", async ({ page }) => {
     .getByTestId(/^payout-/)
     .filter({ hasText: `₦50,000.00 to ${ACCOUNTS.member.name}` })
     .first()
-  await expect(row).toContainText(ACCOUNTS.payer.name)
+  await expect(row).toContainText(ACCOUNTS.president.name)
   await page.getByRole("button", { name: "Paid", exact: true }).click()
   await expect(row).toContainText("Paid")
 })
