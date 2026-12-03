@@ -28,6 +28,7 @@ import { loanMemberName } from "../../lib/types/loans"
 import { contributionMemberName } from "../../lib/types/contributions"
 import type { Member } from "../../lib/types/auth"
 import type { Contribution } from "../../lib/types/contributions"
+import type { ReportSummary } from "../../lib/types/reports"
 import type {IconSvgElement} from "@hugeicons/react";
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -431,6 +432,13 @@ function DashboardPage() {
           subLabel={`${summary?.dividends.count ?? 0} payouts`}
         />
       </section>
+
+      {summary && (
+        <MoneyReceived
+          year={summary.year}
+          transactions={summary.transactions}
+        />
+      )}
 
       {/* Main Interactive Section */}
       <section className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3 lg:gap-8">
@@ -970,27 +978,56 @@ function DashboardSkeleton() {
     <div className="space-y-6 sm:space-y-8 lg:space-y-10">
       {/* Page header */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-4 w-80" />
+        <div>
+          {/* The heading never changes, so it wraps here as it will later. */}
+          <span className="mb-2 block text-xs font-bold tracking-[0.2em] text-[#003d9a] uppercase dark:text-[#b2c5ff]">
+            System Overview
+          </span>
+          <h2 className="text-2xl font-extrabold tracking-tight text-[#191c1e] sm:text-3xl lg:text-4xl dark:text-white">
+            Executive Dashboard
+          </h2>
         </div>
-        <Skeleton className="h-10 w-40" />
+        <div className="flex gap-2 sm:space-x-3">
+          <Skeleton className="h-[34px] w-24 sm:h-[38px] sm:w-28" />
+          <Skeleton className="h-8 w-32 sm:h-9 sm:w-40" />
+        </div>
       </section>
 
       {/* Key stats */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div
-            key={i}
-            className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#0b1326]"
-          >
-            <Skeleton className="mb-4 size-10 rounded-2xl" />
-            <Skeleton className="mb-2 h-3 w-24" />
-            <Skeleton className="h-7 w-32" />
-          </div>
+          <Card key={i}>
+            <CardContent className="p-4 sm:p-6">
+              <Skeleton className="mb-3 size-6 sm:mb-4 sm:size-8" />
+              <div className="mb-1 text-xs sm:text-sm">
+                <Skeleton className="inline-block h-3 w-24 align-middle" />
+              </div>
+              <div className="text-2xl sm:text-3xl">
+                <Skeleton className="inline-block h-6 w-32 align-middle" />
+              </div>
+            </CardContent>
+          </Card>
         ))}
       </section>
+
+      {/* Money received: the real card, so the two are the same height */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg sm:text-xl">
+            <Skeleton className="inline-block h-5 w-56 align-middle" />
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y divide-slate-100 dark:divide-slate-800">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex justify-between py-2 text-sm">
+              <span>
+                <Skeleton className="inline-block h-4 w-32 align-middle" />
+              </span>
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Chart + activity feed */}
       <section className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3 lg:gap-8">
@@ -1034,6 +1071,54 @@ function DashboardSkeleton() {
         </div>
       </section>
     </div>
+  )
+}
+
+// "Received", not "income": loan repayments include the loan coming back.
+function MoneyReceived({
+  year,
+  transactions,
+}: {
+  year: number
+  transactions: ReportSummary["transactions"]
+}) {
+  const rows = [
+    ["Contributions", transactions.contributions],
+    ["Loan repayments", transactions.loan_repayments],
+    ["Registration fees", transactions.registration_fees],
+  ] as const
+
+  return (
+    <section data-testid="money-received">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg sm:text-xl">
+            Money received in {year}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+            {rows.map(([label, amount]) => (
+              <div
+                key={label}
+                className="flex justify-between gap-4 py-2 text-sm"
+              >
+                <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                <dd className="font-medium text-[#191c1e] tabular-nums dark:text-white">
+                  {formatNaira(amount)}
+                </dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 py-2 text-sm font-bold text-[#191c1e] dark:text-white">
+              <dt>Total</dt>
+              <dd className="tabular-nums">
+                {formatNaira(transactions.total_revenue)}
+              </dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+    </section>
   )
 }
 
