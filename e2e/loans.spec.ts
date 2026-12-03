@@ -2,7 +2,6 @@ import { TINY_PNG, api, apiLogin, confirmToken, stub } from "./support/api"
 import { db, profileIdByEmail } from "./support/db"
 import { ACCOUNTS } from "./support/env"
 import {
-  PAYER_STATE,
   PRESIDENT_STATE,
   SECRETARY_STATE,
   enterPassword,
@@ -243,8 +242,11 @@ test("N5 the president countersigns and the loan is approved", async ({
   expect(head).toBe("%PDF-")
 })
 
-test("N6 an officer who signed cannot pay the loan out", async ({ page }) => {
+test("N6 with the rule on, an officer who signed cannot pay the loan out", async ({
+  page,
+}) => {
   await stub("/__e2e/reset", "POST")
+  await db()`UPDATE money_settings SET payer_must_not_sign = true`
   await openLoans(page)
   await page
     .getByTestId(`loan-row-${loanId}`)
@@ -254,14 +256,17 @@ test("N6 an officer who signed cannot pay the loan out", async ({ page }) => {
   await expect(page.getByText(/someone else must pay/)).toBeVisible()
   const calls = await stub<Array<{ path: string }>>("/__e2e/calls")
   expect(calls.map((c) => c.path)).not.toContain("/transfer")
+  await db()`UPDATE money_settings SET payer_must_not_sign = false`
 })
 
+// The rule is off by default: the cooperative has two admins, so one of the
+// two who signed pays.
 test("N7 a refused transfer can be tried again, and pays through the OTP prompt", async ({
   browser,
 }) => {
   await stub("/__e2e/reset", "POST")
-  const payer = await browser.newContext({ storageState: PAYER_STATE })
-  const page = await payer.newPage()
+  const president = await browser.newContext({ storageState: PRESIDENT_STATE })
+  const page = await president.newPage()
   await openLoans(page)
   const row = page.getByTestId(`loan-row-${loanId}`)
 
@@ -321,7 +326,7 @@ test("N7 a refused transfer can be tried again, and pays through the OTP prompt"
   const [loan] = await db()<Array<{ balance: string }>>`
     SELECT balance FROM loans WHERE id = ${loanId}`
   expect(Number(owed.balance_kobo)).toBe(Math.round(Number(loan.balance) * 100))
-  await payer.close()
+  await president.close()
 })
 
 test("N8 a pending loan is rejected with notes", async ({ page }) => {

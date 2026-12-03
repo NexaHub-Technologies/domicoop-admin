@@ -83,7 +83,7 @@ const SWITCHES: Array<{
   {
     key: "payer_must_not_sign",
     label: "The payer must not have signed",
-    hint: "On: three different people for every loan and dividend list.",
+    hint: "On: a third person pays every loan and dividend list. Needs at least three admins.",
   },
   {
     key: "allow_pending_contributions",
