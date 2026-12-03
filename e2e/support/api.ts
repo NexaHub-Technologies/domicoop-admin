@@ -9,7 +9,13 @@ export interface ApiResult<T = unknown> {
 /** Call the API server directly. Plain-text error bodies come back as strings. */
 export async function api<T = unknown>(
   path: string,
-  init: { method?: string; token?: string; body?: unknown } = {}
+  init: {
+    method?: string
+    token?: string
+    body?: unknown
+    /** From confirmToken(): proof the password was just entered. */
+    confirm?: string
+  } = {}
 ): Promise<ApiResult<T>> {
   const res = await fetch(`${API_URL}${path}`, {
     method: init.method ?? "GET",
@@ -18,6 +24,7 @@ export async function api<T = unknown>(
         ? { "content-type": "application/json" }
         : {}),
       ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+      ...(init.confirm ? { "x-money-confirm": init.confirm } : {}),
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   })
@@ -55,12 +62,50 @@ export async function apiLogin(
   return res.body
 }
 
+/** What the password prompt does: turn the password into a confirmation. */
+export async function confirmToken(token: string): Promise<string> {
+  await clearAuthRateLimits()
+  const res = await api<{ confirm_token: string }>(
+    "/v1/auth/confirm-password",
+    { method: "POST", token, body: { password: e2ePassword() } }
+  )
+  if (res.status !== 200) {
+    throw new Error(`confirm-password failed: ${JSON.stringify(res.body)}`)
+  }
+  return res.body.confirm_token
+}
+
 export async function stub<T = unknown>(
   path: string,
-  method = "GET"
+  method = "GET",
+  body?: unknown
 ): Promise<T> {
-  const res = await fetch(`${STUB_URL}${path}`, { method })
+  const res = await fetch(`${STUB_URL}${path}`, {
+    method,
+    ...(body !== undefined && {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  })
   return (await res.json()) as T
+}
+
+export interface Intent {
+  reference: string
+  email: string
+  amount_kobo: number
+}
+
+/** Pay at the pretend Paystack, as the app does after asking for an intent. */
+export async function payAtPaystack(
+  intent: Intent,
+  over: { amount?: number; email?: string } = {}
+) {
+  await stub("/__e2e/charge", "POST", {
+    reference: intent.reference,
+    amount: over.amount ?? intent.amount_kobo,
+    email: over.email ?? intent.email,
+  })
 }
 
 /** A 1×1 transparent PNG, as the mobile app sends signatures. */

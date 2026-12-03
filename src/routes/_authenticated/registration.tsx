@@ -610,6 +610,8 @@ function WindowFormModal({
     String(w?.max_monthly_subscription ?? 50000)
   )
   const [error, setError] = useState<string | null>(null)
+  // People may already be paying the fee they were shown.
+  const feesFixed = !!w && w.state !== "draft"
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -698,6 +700,7 @@ function WindowFormModal({
                 type="number"
                 min={0}
                 value={registrationFee}
+                disabled={feesFixed}
                 onChange={(e) => setRegistrationFee(e.target.value)}
                 className={inputCls}
               />
@@ -707,6 +710,7 @@ function WindowFormModal({
                 type="number"
                 min={0}
                 value={socialFee}
+                disabled={feesFixed}
                 onChange={(e) => setSocialFee(e.target.value)}
                 className={inputCls}
               />
@@ -732,6 +736,13 @@ function WindowFormModal({
           </div>
 
           {error && <p className="text-sm text-red-500">{error}</p>}
+
+          {feesFixed && (
+            <p className="text-xs text-slate-400">
+              The fees cannot change once registration has opened. To change
+              them, close this intake and make a new one.
+            </p>
+          )}
 
           <p className="text-xs text-slate-400">
             New intakes are created as a draft — applicants see nothing until

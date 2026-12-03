@@ -22,6 +22,7 @@ import { Route as AuthenticatedDividendsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedLoansRouteImport } from './routes/_authenticated/loans'
 import { Route as AuthenticatedLogsRouteImport } from './routes/_authenticated/logs'
+import { Route as AuthenticatedMoneyRouteImport } from './routes/_authenticated/money'
 import { Route as AuthenticatedRegistrationRouteImport } from './routes/_authenticated/registration'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSupportRouteImport } from './routes/_authenticated/support'
@@ -94,6 +95,11 @@ const AuthenticatedLogsRoute = AuthenticatedLogsRouteImport.update({
   path: '/logs',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedMoneyRoute = AuthenticatedMoneyRouteImport.update({
+  id: '/money',
+  path: '/money',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedRegistrationRoute =
   AuthenticatedRegistrationRouteImport.update({
     id: '/registration',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/loans': typeof AuthenticatedLoansRoute
   '/logs': typeof AuthenticatedLogsRoute
+  '/money': typeof AuthenticatedMoneyRoute
   '/registration': typeof AuthenticatedRegistrationRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/loans': typeof AuthenticatedLoansRoute
   '/logs': typeof AuthenticatedLogsRoute
+  '/money': typeof AuthenticatedMoneyRoute
   '/registration': typeof AuthenticatedRegistrationRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/support': typeof AuthenticatedSupportRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/loans': typeof AuthenticatedLoansRoute
   '/_authenticated/logs': typeof AuthenticatedLogsRoute
+  '/_authenticated/money': typeof AuthenticatedMoneyRoute
   '/_authenticated/registration': typeof AuthenticatedRegistrationRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/support': typeof AuthenticatedSupportRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/loans'
     | '/logs'
+    | '/money'
     | '/registration'
     | '/settings'
     | '/support'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/loans'
     | '/logs'
+    | '/money'
     | '/registration'
     | '/settings'
     | '/support'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inventory'
     | '/_authenticated/loans'
     | '/_authenticated/logs'
+    | '/_authenticated/money'
     | '/_authenticated/registration'
     | '/_authenticated/settings'
     | '/_authenticated/support'
@@ -344,6 +356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLogsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/money': {
+      id: '/_authenticated/money'
+      path: '/money'
+      fullPath: '/money'
+      preLoaderRoute: typeof AuthenticatedMoneyRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/registration': {
       id: '/_authenticated/registration'
       path: '/registration'
@@ -391,6 +410,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLoansRoute: typeof AuthenticatedLoansRoute
   AuthenticatedLogsRoute: typeof AuthenticatedLogsRoute
+  AuthenticatedMoneyRoute: typeof AuthenticatedMoneyRoute
   AuthenticatedRegistrationRoute: typeof AuthenticatedRegistrationRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSupportRoute: typeof AuthenticatedSupportRoute
@@ -407,6 +427,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLoansRoute: AuthenticatedLoansRoute,
   AuthenticatedLogsRoute: AuthenticatedLogsRoute,
+  AuthenticatedMoneyRoute: AuthenticatedMoneyRoute,
   AuthenticatedRegistrationRoute: AuthenticatedRegistrationRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSupportRoute: AuthenticatedSupportRoute,

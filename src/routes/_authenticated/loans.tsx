@@ -12,9 +12,11 @@ import {
   Task01Icon,
 } from "@hugeicons/core-free-icons"
 import {
+  useCheckDisbursement,
   useDisburseLoan,
   useFinalizeDisbursement,
   useLoanDetail,
+  useLoanTerms,
   useLoans,
   useProcessLoan,
   useResendDisbursementOtp,
@@ -27,11 +29,14 @@ import {
   MIN_TENURE_MONTHS,
   loanMemberName,
   loanMemberNo,
+  loanPayoutStep,
 } from "../../lib/types/loans"
+import { PAYOUT_LABELS } from "../../lib/types/money"
 import { formatNaira } from "../../lib/money"
 import { useAuth } from "../../providers/auth-provider"
 import type { dataTableFeatures } from "../../components/data-table";
 import type {
+  DisburseResult,
   Loan,
   OfficerRole,
   ProcessLoanInput,
@@ -92,6 +97,7 @@ function useLoanColumns(
   onReject: (id: string) => void,
   onDisburse: (id: string) => void,
   onOtp: (id: string) => void,
+  onCheck: (id: string) => void,
   onView: (l: Loan) => void,
   busyId: string | null | undefined
 ) {
@@ -148,20 +154,32 @@ function useLoanColumns(
         }),
         helper.accessor("status", {
           header: "Status",
-          cell: ({ getValue }) => (
-            <Badge
-              variant="outline"
-              className={`text-[10px] font-black uppercase ${statusStyles[getValue() as string] ?? ""}`}
-            >
-              {String(getValue()).replace("_", " ")}
-            </Badge>
-          ),
+          cell: ({ row }) => {
+            const loan = row.original
+            const step = loanPayoutStep(loan)
+            return (
+              <div>
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] font-black uppercase ${statusStyles[loan.status] ?? ""}`}
+                >
+                  {loan.status.replace("_", " ")}
+                </Badge>
+                {loan.payout && (step === "code" || step === "check") && (
+                  <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">
+                    Payout: {PAYOUT_LABELS[loan.payout.status].toLowerCase()}
+                  </span>
+                )}
+              </div>
+            )
+          },
         }),
         helper.display({
           id: "actions",
           header: "",
           cell: ({ row }) => {
             const loan = row.original
+            const step = loanPayoutStep(loan)
             return (
               <div className="flex justify-end gap-1 sm:gap-2">
                 <Button
@@ -192,19 +210,17 @@ function useLoanColumns(
                     </Button>
                   </>
                 )}
-                {(loan.status === "approved" ||
-                  loan.status === "disbursement_failed") &&
-                  !loan.paystack_transfer_ref && (
-                    <Button
-                      size="sm"
-                      onClick={() => onDisburse(loan.id)}
-                      disabled={busyId === loan.id}
-                      className="bg-green-600 px-2 text-xs hover:bg-green-700 sm:px-3"
-                    >
-                      {busyId === loan.id ? "Disbursing…" : "Disburse"}
-                    </Button>
-                  )}
-                {loan.status === "approved" && loan.paystack_transfer_ref && (
+                {step === "pay" && (
+                  <Button
+                    size="sm"
+                    onClick={() => onDisburse(loan.id)}
+                    disabled={busyId === loan.id}
+                    className="bg-green-600 px-2 text-xs hover:bg-green-700 sm:px-3"
+                  >
+                    {busyId === loan.id ? "Disbursing…" : "Disburse"}
+                  </Button>
+                )}
+                {step === "code" && (
                   <Button
                     size="sm"
                     onClick={() => onOtp(loan.id)}
@@ -213,12 +229,23 @@ function useLoanColumns(
                     Enter OTP
                   </Button>
                 )}
+                {(step === "check" || step === "code") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onCheck(loan.id)}
+                    disabled={busyId === loan.id}
+                    className="px-2 text-xs sm:px-3"
+                  >
+                    {busyId === loan.id ? "Checking…" : "Check payout"}
+                  </Button>
+                )}
               </div>
             )
           },
         }),
       ]),
-    [onReview, onReject, onDisburse, onOtp, onView, busyId]
+    [onReview, onReject, onDisburse, onOtp, onCheck, onView, busyId]
   )
 }
 
@@ -264,7 +291,12 @@ function LoansPage() {
   const disburseLoan = useDisburseLoan()
   const finalizeLoan = useFinalizeDisbursement()
   const resendOtp = useResendDisbursementOtp()
-  const busyId = disburseLoan.isPending ? disburseLoan.variables : null
+  const checkLoan = useCheckDisbursement()
+  const busyId = disburseLoan.isPending
+    ? disburseLoan.variables
+    : checkLoan.isPending
+      ? checkLoan.variables
+      : null
 
   useEffect(() => {
     setPage(1)
@@ -298,6 +330,7 @@ function LoansPage() {
     (id) => handleQuickProcess(id, "rejected"),
     (id) => handleDisburse(id),
     (id) => setOtpLoanId(id),
+    (id) => handleCheck(id),
     (l) => setDetails(l),
     busyId
   )
@@ -340,20 +373,16 @@ function LoansPage() {
     await handleProcess(id, { status })
   }
 
+  /** Say what happened to the payout, and open the code box when needed. */
+  const showPayoutResult = (id: string, res: DisburseResult) => {
+    const good = res.status !== "disbursement_failed"
+    showToast(res.message, good ? "success" : "error")
+    setOtpLoanId(res.status === "pending_otp" ? id : null)
+  }
+
   const handleDisburse = async (id: string) => {
     try {
-      const res = await disburseLoan.mutateAsync(id)
-      if (res.status === "disbursed") {
-        showToast("Loan disbursed successfully.", "success")
-      } else if (res.status === "pending_otp") {
-        showToast(
-          "Paystack sent an OTP to the business phone. Enter it to complete the transfer.",
-          "success"
-        )
-        setOtpLoanId(id)
-      } else {
-        showToast(res.message || "Disbursement failed.", "error")
-      }
+      showPayoutResult(id, await disburseLoan.mutateAsync(id))
     } catch (err) {
       showToast(
         err instanceof ApiError ? err.message : "Failed to disburse",
@@ -362,18 +391,20 @@ function LoansPage() {
     }
   }
 
+  const handleCheck = async (id: string) => {
+    try {
+      showPayoutResult(id, await checkLoan.mutateAsync(id))
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Failed to check the payout",
+        "error"
+      )
+    }
+  }
+
   const handleFinalizeOtp = async (id: string, otp: string) => {
     try {
-      const res = await finalizeLoan.mutateAsync({ id, otp })
-      if (res.status === "disbursed") {
-        showToast("Loan disbursed successfully.", "success")
-        setOtpLoanId(null)
-      } else if (res.status === "pending_otp") {
-        showToast(res.message || "Transfer still pending.", "success")
-      } else {
-        showToast(res.message || "Disbursement failed.", "error")
-        setOtpLoanId(null)
-      }
+      showPayoutResult(id, await finalizeLoan.mutateAsync({ id, otp }))
     } catch (err) {
       showToast(
         err instanceof ApiError ? err.message : "Failed to finalize",
@@ -461,7 +492,10 @@ function LoansPage() {
             "pending",
             "under_review",
             "approved",
+            "disbursement_failed",
             "disbursed",
+            "repaying",
+            "closed",
             "rejected",
           ] as Array<StatusFilter>
         ).map((s) => (
@@ -889,49 +923,45 @@ function ReviewLoanModal({
   const bothSigned =
     signedRoles.has("secretary") && signedRoles.has("president")
 
-  // Terms are the first signatory's, once there is one. Interest rate has no
-  // hardcoded fallback — it comes from the loan application itself.
+  // Terms are the first signatory's, once there is one. The interest rate is
+  // the cooperative's: an officer reads it, and cannot choose it.
+  const termsQuery = useLoanTerms()
+  const terms = termsQuery.data ?? null
   const [amountApproved, setAmountApproved] = useState<number>(
     loan.amount_approved ?? loan.amount_requested
-  )
-  const [interestRate, setInterestRate] = useState<string>(
-    loan.interest_rate != null ? String(loan.interest_rate) : ""
   )
   const [tenureMonths, setTenureMonths] = useState<number>(
     Math.min(loan.tenure_months ?? MAX_TENURE_MONTHS, MAX_TENURE_MONTHS)
   )
 
   useEffect(() => {
-    if (proposed) {
-      setAmountApproved(Number(proposed.amount_approved))
-      if (proposed.interest_rate != null) {
-        setInterestRate(String(proposed.interest_rate))
-      }
-      setTenureMonths(Number(proposed.tenure_months))
-      return
-    }
-    // The list row can carry a stale/null rate; once the full application
-    // loads, auto-fill from it unless the officer already typed something.
-    if (detail?.interest_rate != null) {
-      setInterestRate((prev) =>
-        prev === "" ? String(detail.interest_rate) : prev
-      )
-    }
-  }, [proposed, detail?.interest_rate])
+    if (!proposed) return
+    setAmountApproved(Number(proposed.amount_approved))
+    setTenureMonths(Number(proposed.tenure_months))
+  }, [proposed])
 
+  const minTenure = terms?.min_tenure_months ?? MIN_TENURE_MONTHS
+  const maxTenure = terms?.max_tenure_months ?? MAX_TENURE_MONTHS
   const tenureOutOfRange =
-    tenureMonths < MIN_TENURE_MONTHS || tenureMonths > MAX_TENURE_MONTHS
-  const interestRateNum = interestRate === "" ? NaN : Number(interestRate)
-  const interestRateInvalid =
-    interestRate === "" ||
-    Number.isNaN(interestRateNum) ||
-    interestRateNum < 0 ||
-    interestRateNum > 100
+    !Number.isInteger(tenureMonths) ||
+    tenureMonths < minTenure ||
+    tenureMonths > maxTenure
+  const maxAmount = Math.min(
+    Number(loan.amount_requested),
+    terms?.max_amount ?? Infinity
+  )
+  const amountOutOfRange = !(amountApproved > 0) || amountApproved > maxAmount
+  const interestRate = proposed
+    ? Number(proposed.interest_rate)
+    : (terms?.interest_rate ?? null)
   const termsLocked = !!proposed
 
+  const termsIncomplete =
+    !termsLocked &&
+    (tenureOutOfRange || amountOutOfRange || interestRate === null)
+
   const sign = () => {
-    if (tenureOutOfRange) return
-    if (!termsLocked && interestRateInvalid) return
+    if (termsIncomplete) return
     void submit("sign", () =>
       onSign(
         termsLocked
@@ -939,7 +969,7 @@ function ReviewLoanModal({
           : {
               action: "approve",
               amount_approved: amountApproved,
-              interest_rate: interestRateNum,
+              interest_rate: interestRate ?? undefined,
               tenure_months: tenureMonths,
             }
       )
@@ -1098,33 +1128,27 @@ function ReviewLoanModal({
                   value={amountApproved}
                   onChange={(e) => setAmountApproved(Number(e.target.value))}
                   min={1}
+                  max={maxAmount}
                   disabled={termsLocked}
                   className={inputCls}
                 />
-              </div>
-              <div>
-                <label
-                  htmlFor="loan-interest-rate"
-                  className="mb-1 block text-xs font-semibold text-slate-500"
-                >
-                  Interest Rate (%)
-                </label>
-                <input
-                  id="loan-interest-rate"
-                  type="number"
-                  value={interestRate}
-                  onChange={(e) => setInterestRate(e.target.value)}
-                  min={0}
-                  max={100}
-                  disabled={termsLocked}
-                  placeholder="From loan application"
-                  className={inputCls}
-                />
-                {!termsLocked && interestRateInvalid && (
+                {!termsLocked && amountOutOfRange && (
                   <p className="mt-1 text-xs text-red-500">
-                    Enter the rate from the loan application (0–100).
+                    Enter an amount up to {formatNaira(maxAmount)}. A loan
+                    cannot be more than the member asked for.
                   </p>
                 )}
+              </div>
+              <div data-testid="loan-interest-rate">
+                <Detail
+                  label="Interest rate"
+                  value={interestRate === null ? "—" : `${interestRate}%`}
+                />
+                <p className="mt-1 text-xs text-slate-400">
+                  {termsQuery.isError
+                    ? "Could not load the rate. Close this and try again."
+                    : "The same for every loan. A super admin can change it on the Money page."}
+                </p>
               </div>
               <div>
                 <label
@@ -1138,8 +1162,8 @@ function ReviewLoanModal({
                   type="number"
                   value={tenureMonths}
                   onChange={(e) => setTenureMonths(Number(e.target.value))}
-                  min={MIN_TENURE_MONTHS}
-                  max={MAX_TENURE_MONTHS}
+                  min={minTenure}
+                  max={maxTenure}
                   step={1}
                   disabled={termsLocked}
                   className={inputCls}
@@ -1147,7 +1171,7 @@ function ReviewLoanModal({
                 <p
                   className={`mt-1 text-xs ${tenureOutOfRange ? "text-red-500" : "text-slate-400"}`}
                 >
-                  {MIN_TENURE_MONTHS}–{MAX_TENURE_MONTHS} months · 1 month
+                  {minTenure}–{maxTenure} months · 1 month
                   grace, then {Math.max(tenureMonths - 1, 0)} installments
                 </p>
               </div>
@@ -1259,8 +1283,7 @@ function ReviewLoanModal({
                   !officerRole ||
                   iHaveSigned ||
                   bothSigned ||
-                  tenureOutOfRange ||
-                  (!termsLocked && interestRateInvalid)
+                  termsIncomplete
                 }
                 className="rounded-lg bg-gradient-to-br from-[#1e55be] to-[#003d9a] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >

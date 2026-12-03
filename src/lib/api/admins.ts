@@ -36,6 +36,17 @@ export const adminsApi = {
     })
   },
 
+  /** Super admins only. The last super admin cannot be removed. */
+  setSuper: async (
+    id: string,
+    is_super_admin: boolean
+  ): Promise<AdminProfile> => {
+    return authedRequest<AdminProfile>(`/v1/admins/${id}/super`, {
+      method: "PATCH",
+      body: { is_super_admin },
+    })
+  },
+
   revoke: async (id: string): Promise<void> => {
     await authedRequest(`/v1/admins/${id}`, { method: "DELETE" })
   },
