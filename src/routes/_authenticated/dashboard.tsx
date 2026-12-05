@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts"
 import { HugeiconsIcon  } from "@hugeicons/react"
 import {
@@ -24,6 +24,7 @@ import {
   useUpdateMember,
 } from "../../lib/queries"
 import { formatNaira } from "../../lib/money"
+import { randomPassword } from "../../lib/random-password"
 import { loanMemberName } from "../../lib/types/loans"
 import { contributionMemberName } from "../../lib/types/contributions"
 import type { Member } from "../../lib/types/auth"
@@ -242,9 +243,16 @@ function DashboardPage() {
   }, [members, filterStatus])
 
   // Show toast
-  const showToast = (message: string, type: "success" | "error") => {
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const showToast = (
+    message: string,
+    type: "success" | "error",
+    duration = 3000
+  ) => {
+    // An older message's timer must not hide this one early.
+    clearTimeout(toastTimer.current)
     setToast({ message, type })
-    setTimeout(() => setToast(null), 3000)
+    toastTimer.current = setTimeout(() => setToast(null), duration)
   }
 
   // Export CSV
@@ -290,14 +298,18 @@ function DashboardPage() {
     createMember.mutate(
       {
         email: data.email,
-        password: "tempPassword123",
+        password: randomPassword(),
         full_name: data.full_name,
         phone: data.phone,
         address: data.address,
       },
       {
         onSuccess: () => {
-          showToast(`Member ${data.full_name} added successfully!`, "success")
+          showToast(
+            `${data.full_name} added. Ask them to set a password with "Forgot password".`,
+            "success",
+            8000
+          )
           setShowAddMember(false)
         },
         onError: () => showToast("Failed to add member", "error"),
