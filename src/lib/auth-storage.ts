@@ -22,6 +22,8 @@ export interface AdminUser {
    * buttons are enabled, since POST /loans/:id/sign re-checks server-side.
    */
   officer_role?: "secretary" | "president" | null
+  /** Same caching caveat as `officer_role`; the server always re-checks. */
+  is_super_admin?: boolean
 }
 
 export interface StoredAuth {

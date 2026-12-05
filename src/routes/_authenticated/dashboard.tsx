@@ -1,25 +1,43 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState, useMemo } from "react"
+import { useMemo, useRef, useState } from "react"
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts"
+import { HugeiconsIcon  } from "@hugeicons/react"
 import {
-  useReportSummary,
-  useMembers,
-  useLoans,
+  ArrowRight01Icon,
+  AuctionIcon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  FilterHorizontalIcon,
+  Message02Icon,
+  MoneySend01Icon,
+  PencilEdit01Icon,
+  Task01Icon,
+  UserGroupIcon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons"
+import {
   useContributions,
-  useUpdateMember,
   useCreateMember,
+  useLoans,
+  useMembers,
+  useReportSummary,
+  useUpdateMember,
 } from "../../lib/queries"
 import { formatNaira } from "../../lib/money"
-import { Skeleton } from "@/components/ui/skeleton"
-import type { Member } from "../../lib/types/auth"
+import { randomPassword } from "../../lib/random-password"
 import { loanMemberName } from "../../lib/types/loans"
-import type { Contribution } from "../../lib/types/contributions"
 import { contributionMemberName } from "../../lib/types/contributions"
+import type { Member } from "../../lib/types/auth"
+import type { Contribution } from "../../lib/types/contributions"
+import type { ReportSummary } from "../../lib/types/reports"
+import type {IconSvgElement} from "@hugeicons/react";
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -35,21 +53,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import { Bar, BarChart, XAxis, YAxis, ResponsiveContainer } from "recharts"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
-import {
-  UserGroupIcon,
-  MoneySend01Icon,
-  Task01Icon,
-  Message02Icon,
-  FilterHorizontalIcon,
-  ArrowRight01Icon,
-  AuctionIcon,
-  PencilEdit01Icon,
-  ViewIcon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardPage,
@@ -78,9 +81,9 @@ function getInitials(name: string): string {
 type ChartPoint = { month: string; amount: number }
 
 function aggregateContributions(
-  contributions: Contribution[],
+  contributions: Array<Contribution>,
   monthsBack: number
-): ChartPoint[] {
+): Array<ChartPoint> {
   const groups = new Map<string, number>()
   const now = new Date()
   for (let i = monthsBack - 1; i >= 0; i--) {
@@ -107,9 +110,9 @@ function aggregateContributions(
 }
 
 function computeChartData(
-  contributions: Contribution[],
+  contributions: Array<Contribution>,
   range: TimeRange
-): ChartPoint[] {
+): Array<ChartPoint> {
   const months = range === "6M" ? 6 : range === "1Y" ? 12 : 24
   return aggregateContributions(contributions, months)
 }
@@ -132,11 +135,11 @@ function mapContributionActivity(c: Contribution) {
     type: "contribution",
     message: `${contributionMemberName(c)} — ${formatNaira(c.amount)} (${c.payment_status})`,
     time: relativeTime(c.created_at),
-    priority: (c.amount > 10000 ? "high" : "normal") as "high" | "normal",
+    priority: (c.amount > 10000 ? "high" : "normal"),
   }
 }
 
-function exportMembersToCSV(members: Member[]): string {
+function exportMembersToCSV(members: Array<Member>): string {
   const headers = ["ID", "Name", "Email", "Status", "Join Date"]
   const rows = members.map((m) => [
     m.id,
@@ -204,7 +207,7 @@ function DashboardPage() {
   const updateMember = useUpdateMember()
   const createMember = useCreateMember()
   const isMemberPending = (id: string) =>
-    updateMember.isPending && updateMember.variables?.id === id
+    updateMember.isPending && updateMember.variables.id === id
   const addingMember = createMember.isPending
 
   // UI state
@@ -241,9 +244,16 @@ function DashboardPage() {
   }, [members, filterStatus])
 
   // Show toast
-  const showToast = (message: string, type: "success" | "error") => {
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const showToast = (
+    message: string,
+    type: "success" | "error",
+    duration = 3000
+  ) => {
+    // An older message's timer must not hide this one early.
+    clearTimeout(toastTimer.current)
     setToast({ message, type })
-    setTimeout(() => setToast(null), 3000)
+    toastTimer.current = setTimeout(() => setToast(null), duration)
   }
 
   // Export CSV
@@ -289,14 +299,18 @@ function DashboardPage() {
     createMember.mutate(
       {
         email: data.email,
-        password: "tempPassword123",
+        password: randomPassword(),
         full_name: data.full_name,
         phone: data.phone,
         address: data.address,
       },
       {
         onSuccess: () => {
-          showToast(`Member ${data.full_name} added successfully!`, "success")
+          showToast(
+            `${data.full_name} added. Ask them to set a password with "Forgot password".`,
+            "success",
+            8000
+          )
           setShowAddMember(false)
         },
         onError: () => showToast("Failed to add member", "error"),
@@ -431,6 +445,13 @@ function DashboardPage() {
         />
       </section>
 
+      {summary && (
+        <MoneyReceived
+          year={summary.year}
+          transactions={summary.transactions}
+        />
+      )}
+
       {/* Main Interactive Section */}
       <section className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3 lg:gap-8">
         {/* Contribution Chart */}
@@ -450,7 +471,7 @@ function DashboardPage() {
               </CardDescription>
             </div>
             <div className="flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-              {(["6M", "1Y", "ALL"] as TimeRange[]).map((range) => (
+              {(["6M", "1Y", "ALL"] as Array<TimeRange>).map((range) => (
                 <button
                   key={range}
                   onClick={() => setTimeRange(range)}
@@ -969,27 +990,56 @@ function DashboardSkeleton() {
     <div className="space-y-6 sm:space-y-8 lg:space-y-10">
       {/* Page header */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-4 w-80" />
+        <div>
+          {/* The heading never changes, so it wraps here as it will later. */}
+          <span className="mb-2 block text-xs font-bold tracking-[0.2em] text-[#003d9a] uppercase dark:text-[#b2c5ff]">
+            System Overview
+          </span>
+          <h2 className="text-2xl font-extrabold tracking-tight text-[#191c1e] sm:text-3xl lg:text-4xl dark:text-white">
+            Executive Dashboard
+          </h2>
         </div>
-        <Skeleton className="h-10 w-40" />
+        <div className="flex gap-2 sm:space-x-3">
+          <Skeleton className="h-[34px] w-24 sm:h-[38px] sm:w-28" />
+          <Skeleton className="h-8 w-32 sm:h-9 sm:w-40" />
+        </div>
       </section>
 
       {/* Key stats */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div
-            key={i}
-            className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#0b1326]"
-          >
-            <Skeleton className="mb-4 size-10 rounded-2xl" />
-            <Skeleton className="mb-2 h-3 w-24" />
-            <Skeleton className="h-7 w-32" />
-          </div>
+          <Card key={i}>
+            <CardContent className="p-4 sm:p-6">
+              <Skeleton className="mb-3 size-6 sm:mb-4 sm:size-8" />
+              <div className="mb-1 text-xs sm:text-sm">
+                <Skeleton className="inline-block h-3 w-24 align-middle" />
+              </div>
+              <div className="text-2xl sm:text-3xl">
+                <Skeleton className="inline-block h-6 w-32 align-middle" />
+              </div>
+            </CardContent>
+          </Card>
         ))}
       </section>
+
+      {/* Money received: the real card, so the two are the same height */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg sm:text-xl">
+            <Skeleton className="inline-block h-5 w-56 align-middle" />
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y divide-slate-100 dark:divide-slate-800">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex justify-between py-2 text-sm">
+              <span>
+                <Skeleton className="inline-block h-4 w-32 align-middle" />
+              </span>
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Chart + activity feed */}
       <section className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3 lg:gap-8">
@@ -1033,6 +1083,54 @@ function DashboardSkeleton() {
         </div>
       </section>
     </div>
+  )
+}
+
+// "Received", not "income": loan repayments include the loan coming back.
+function MoneyReceived({
+  year,
+  transactions,
+}: {
+  year: number
+  transactions: ReportSummary["transactions"]
+}) {
+  const rows = [
+    ["Contributions", transactions.contributions],
+    ["Loan repayments", transactions.loan_repayments],
+    ["Registration fees", transactions.registration_fees],
+  ] as const
+
+  return (
+    <section data-testid="money-received">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg sm:text-xl">
+            Money received in {year}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+            {rows.map(([label, amount]) => (
+              <div
+                key={label}
+                className="flex justify-between gap-4 py-2 text-sm"
+              >
+                <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+                <dd className="font-medium text-[#191c1e] tabular-nums dark:text-white">
+                  {formatNaira(amount)}
+                </dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 py-2 text-sm font-bold text-[#191c1e] dark:text-white">
+              <dt>Total</dt>
+              <dd className="tabular-nums">
+                {formatNaira(transactions.total_revenue)}
+              </dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+    </section>
   )
 }
 

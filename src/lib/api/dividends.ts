@@ -1,17 +1,17 @@
 import { authedRequest } from "../http"
 import type {
+  DividendRun,
+  DividendRunDetail,
+  DividendStatus,
   DividendsListResponse,
+  GetDividendsParams,
+  PayRunResponse,
   PreviewDividendInput,
   PreviewDividendResponse,
-  DistributeDividendInput,
-  DistributeDividendResponse,
-  GetDividendsParams,
 } from "../types/dividends"
 
 export const dividendsApi = {
-  list: async (
-    params?: GetDividendsParams,
-  ): Promise<DividendsListResponse> => {
+  list: async (params?: GetDividendsParams): Promise<DividendsListResponse> => {
     const queryParams = new URLSearchParams()
 
     if (params?.year) queryParams.append("year", params.year.toString())
@@ -21,8 +21,10 @@ export const dividendsApi = {
     return authedRequest<DividendsListResponse>(`/v1/dividends/${query}`)
   },
 
+  status: () => authedRequest<DividendStatus>("/v1/dividends/status"),
+
   preview: async (
-    data: PreviewDividendInput,
+    data: PreviewDividendInput
   ): Promise<PreviewDividendResponse> => {
     return authedRequest<PreviewDividendResponse>("/v1/dividends/preview", {
       method: "POST",
@@ -30,15 +32,30 @@ export const dividendsApi = {
     })
   },
 
-  distribute: async (
-    data: DistributeDividendInput,
-  ): Promise<DistributeDividendResponse> => {
-    return authedRequest<DistributeDividendResponse>(
-      "/v1/dividends/distribute",
-      {
-        method: "POST",
-        body: data,
-      },
-    )
-  },
+  runs: () => authedRequest<Array<DividendRun>>("/v1/dividends/runs"),
+
+  run: (id: string) =>
+    authedRequest<DividendRunDetail>(`/v1/dividends/runs/${id}`),
+
+  /** Freeze a list. The server works it out; amounts are never sent. */
+  createRun: (data: PreviewDividendInput) =>
+    authedRequest<DividendRun>("/v1/dividends/runs", {
+      method: "POST",
+      body: data,
+    }),
+
+  signRun: (id: string) =>
+    authedRequest<DividendRun>(`/v1/dividends/runs/${id}/sign`, {
+      method: "POST",
+    }),
+
+  payRun: (id: string) =>
+    authedRequest<PayRunResponse>(`/v1/dividends/runs/${id}/pay`, {
+      method: "POST",
+    }),
+
+  cancelRun: (id: string) =>
+    authedRequest<DividendRun>(`/v1/dividends/runs/${id}/cancel`, {
+      method: "POST",
+    }),
 }

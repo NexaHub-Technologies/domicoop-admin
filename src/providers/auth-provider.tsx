@@ -1,26 +1,30 @@
 import {
   createContext,
-  useContext,
-  useState,
   useCallback,
+  useContext,
   useEffect,
+  useState,
 } from "react"
 import { authApi } from "../lib/api/auth"
 import { adminsApi } from "../lib/api/admins"
 import { session } from "../lib/session"
 import { ApiError } from "../lib/http"
+import { clearConfirmation } from "../lib/confirm"
 import {
-  getStoredAuth,
-  setStoredUser,
+  
+  SESSION_ENDED_EVENT,
   clearStoredAuth,
   displayNameFromEmail,
-  SESSION_ENDED_EVENT,
-  type AdminUser,
+  getStoredAuth,
+  setStoredUser
 } from "../lib/auth-storage"
+import type {AdminUser} from "../lib/auth-storage";
 
 interface LoginResult {
   ok: boolean
   error?: string
+  /** HTTP status of a failed login, when the server answered. */
+  status?: number
 }
 
 interface AuthContextType {
@@ -76,6 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let fullName = res.user.full_name
         let avatarUrl = res.user.avatar_url
         let officerRole: "secretary" | "president" | null = null
+        let isSuperAdmin = false
         try {
           const profiles = await adminsApi.list()
           const profile = profiles.find((p) => p.email === res.user.email)
@@ -83,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName = profile.full_name
             avatarUrl = profile.avatar_url ?? undefined
             officerRole = profile.officer_role
+            isSuperAdmin = profile.is_super_admin
           }
         } catch {
           // Admin list endpoint unavailable; fall through to login-response values.
@@ -95,16 +101,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           name: fullName || displayNameFromEmail(res.user.email),
           avatar_url: avatarUrl,
           officer_role: officerRole,
+          is_super_admin: isSuperAdmin,
         }
         setStoredUser(adminUser)
         setUser(adminUser)
         return { ok: true }
       } catch (err) {
-        const error =
-          err instanceof ApiError
-            ? err.message
-            : "Unable to sign in. Please try again."
-        return { ok: false, error }
+        if (err instanceof ApiError) {
+          return { ok: false, error: err.message, status: err.status }
+        }
+        return { ok: false, error: "Unable to sign in. Please try again." }
       } finally {
         setIsLoading(false)
       }
@@ -118,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // best-effort — clear local state regardless
     }
+    clearConfirmation()
     await session.clearTokens()
     clearStoredAuth()
     setUser(null)

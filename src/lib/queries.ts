@@ -1,22 +1,33 @@
 import {
+  
   useMutation,
   useQuery,
-  useQueryClient,
-  type QueryClient,
+  useQueryClient
 } from "@tanstack/react-query"
+import { ApiError } from "./http"
 import { queryKeys } from "./query-client"
 import { membersApi } from "./api/members"
 import { loansApi } from "./api/loans"
 import { contributionsApi } from "./api/contributions"
 import { dividendsApi } from "./api/dividends"
+import { moneyApi } from "./api/money"
 import { announcementsApi } from "./api/announcements"
 import { adminsApi } from "./api/admins"
 import { registrationApi } from "./api/registration"
 import { reportsApi } from "./api/reports"
 import { messagesApi } from "./api/messages"
 import { notificationsApi } from "./api/notifications"
+import type {QueryClient} from "@tanstack/react-query";
 import type { Member } from "./types/auth"
-import type { Contribution } from "./types/contributions"
+import type {
+  Contribution,
+  UpdateContributionStatusInput,
+} from "./types/contributions"
+import type {
+  CreateRequestInput,
+  MoneySettings,
+  MoneySettingsInput,
+} from "./types/money"
 import type { Announcement } from "./types/announcements"
 import type { ProcessLoanInput, SignLoanInput } from "./types/loans"
 
@@ -142,14 +153,46 @@ export function useSignLoan() {
       qc.invalidateQueries({ queryKey: ["loans"] })
       qc.invalidateQueries({ queryKey: queryKeys.loanDetail(id) })
     },
+    // 409 concurrent_signature: the other office signed at the same moment.
+    // Refetch so the dialog shows their signature.
+    onError: (err, { id }) => {
+      if (err instanceof ApiError && err.status === 409) {
+        qc.invalidateQueries({ queryKey: ["loans"] })
+        qc.invalidateQueries({ queryKey: queryKeys.loanDetail(id) })
+      }
+    },
   })
+}
+
+/** The official interest rate and limits, shown to the officer who signs. */
+export function useLoanTerms() {
+  return useQuery({
+    queryKey: queryKeys.loanTerms(),
+    queryFn: () => loansApi.terms(),
+  })
+}
+
+// The payout actions refresh even when they fail: "already on the way" means
+// this screen is out of date, and an old screen invites a second press.
+function refreshPayouts(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: ["loans"] })
+  qc.invalidateQueries({ queryKey: ["money"] })
 }
 
 export function useDisburseLoan() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => loansApi.disburse(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["loans"] }),
+    onSettled: () => refreshPayouts(qc),
+  })
+}
+
+/** Ask Paystack what happened to a payout. Never sends money. */
+export function useCheckDisbursement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => loansApi.checkDisbursement(id),
+    onSettled: () => refreshPayouts(qc),
   })
 }
 
@@ -159,7 +202,7 @@ export function useFinalizeDisbursement() {
   return useMutation({
     mutationFn: ({ id, otp }: { id: string; otp: string }) =>
       loansApi.finalizeDisbursement(id, otp),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["loans"] }),
+    onSettled: () => refreshPayouts(qc),
   })
 }
 
@@ -168,7 +211,7 @@ export function useResendDisbursementOtp() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => loansApi.resendDisbursementOtp(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["loans"] }),
+    onSettled: () => refreshPayouts(qc),
   })
 }
 
@@ -189,7 +232,7 @@ export function useUpdateContributionStatus() {
       status,
     }: {
       id: string
-      status: Contribution["payment_status"]
+      status: UpdateContributionStatusInput["status"]
     }) => contributionsApi.updateStatus(id, { status }),
     onMutate: async ({ id, status }) => {
       await qc.cancelQueries({ queryKey: ["contributions"] })
@@ -220,6 +263,205 @@ export function useDividends(year: number) {
   })
 }
 
+export function useDividendStatus() {
+  return useQuery({
+    queryKey: queryKeys.dividendStatus(),
+    queryFn: () => dividendsApi.status(),
+  })
+}
+
+export function useDividendRuns() {
+  return useQuery({
+    queryKey: queryKeys.dividendRuns(),
+    queryFn: () => dividendsApi.runs(),
+  })
+}
+
+export function useDividendRun(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.dividendRun(id ?? ""),
+    queryFn: () => dividendsApi.run(id!),
+    enabled: !!id,
+  })
+}
+
+export function useCreateDividendRun() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: dividendsApi.createRun,
+    onSettled: () => qc.invalidateQueries({ queryKey: ["dividends"] }),
+  })
+}
+
+function useDividendRunAction<T>(mutationFn: (id: string) => Promise<T>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["dividends"] })
+      qc.invalidateQueries({ queryKey: ["money"] })
+    },
+  })
+}
+
+export const useSignDividendRun = () =>
+  useDividendRunAction(dividendsApi.signRun)
+export const usePayDividendRun = () => useDividendRunAction(dividendsApi.payRun)
+export const useCancelDividendRun = () =>
+  useDividendRunAction(dividendsApi.cancelRun)
+
+// ------------------------------------------------------------------ money --
+
+export function useMoneySummary() {
+  return useQuery({
+    queryKey: queryKeys.moneySummary(),
+    queryFn: () => moneyApi.summary(),
+  })
+}
+
+export function useMoneySettings() {
+  return useQuery({
+    queryKey: queryKeys.moneySettings(),
+    queryFn: () => moneyApi.settings(),
+  })
+}
+
+export function useMoneyCases(status: string, page: number, limit: number) {
+  return useQuery({
+    queryKey: queryKeys.moneyCases(status, page),
+    queryFn: () => moneyApi.cases({ status, page, limit }),
+  })
+}
+
+export function useMoneyPayouts(status: string, page: number, limit: number) {
+  return useQuery({
+    queryKey: queryKeys.moneyPayouts(status, page),
+    queryFn: () => moneyApi.payouts({ status, page, limit }),
+  })
+}
+
+export function useMoneyRequests(status: string, page: number, limit: number) {
+  return useQuery({
+    queryKey: queryKeys.moneyRequests(status, page),
+    queryFn: () => moneyApi.requests({ status, page, limit }),
+  })
+}
+
+export function useTrialBalance() {
+  return useQuery({
+    queryKey: queryKeys.trialBalance(),
+    queryFn: () => moneyApi.trialBalance(),
+  })
+}
+
+export function useLedgerEntries(filter: {
+  page: number
+  limit: number
+  member_id?: string
+  code?: string
+  from?: string
+  to?: string
+}) {
+  return useQuery({
+    queryKey: queryKeys.ledgerEntries(filter),
+    queryFn: () => moneyApi.entries(filter),
+  })
+}
+
+export function useMemberBalances(id: string) {
+  return useQuery({
+    queryKey: queryKeys.memberBalances(id),
+    queryFn: () => moneyApi.memberBalances(id),
+    enabled: !!id,
+  })
+}
+
+export function useMoneyChecks() {
+  return useQuery({
+    queryKey: queryKeys.moneyChecks(),
+    queryFn: () => moneyApi.checks(),
+  })
+}
+
+/**
+ * Any action on the money page. One change can touch several panels (approving
+ * a request closes a case and starts a payout), so all of them refresh, and
+ * the member, loan and contribution screens with them.
+ */
+function useMoneyAction<TInput, TResult>(
+  mutationFn: (input: TInput) => Promise<TResult>
+) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["money"] })
+      qc.invalidateQueries({ queryKey: ["loans"] })
+      qc.invalidateQueries({ queryKey: ["contributions"] })
+      qc.invalidateQueries({ queryKey: ["dividends"] })
+      qc.invalidateQueries({ queryKey: ["member"] })
+      qc.invalidateQueries({ queryKey: ["members"] })
+    },
+  })
+}
+
+export const useUpdateMoneySettings = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: MoneySettingsInput) => moneyApi.updateSettings(data),
+    // Show the saved values at once. Waiting for the reload below would rebuild
+    // the form a moment later and lose anything typed in between.
+    onSuccess: (saved) =>
+      qc.setQueryData<MoneySettings>(queryKeys.moneySettings(), (old) =>
+        old ? { ...old, ...saved } : undefined
+      ),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["money"] })
+      qc.invalidateQueries({ queryKey: queryKeys.loanTerms() })
+      qc.invalidateQueries({ queryKey: queryKeys.dividendStatus() })
+    },
+  })
+}
+
+export const useStopPayouts = () =>
+  useMoneyAction((reason: string) => moneyApi.stopPayouts(reason))
+
+export const useCloseCase = () =>
+  useMoneyAction(({ id, resolution }: { id: string; resolution: string }) =>
+    moneyApi.closeCase(id, resolution)
+  )
+
+export const useCheckPayout = () =>
+  useMoneyAction((id: string) => moneyApi.checkPayout(id))
+
+export const usePayoutCode = () =>
+  useMoneyAction(({ id, otp }: { id: string; otp: string }) =>
+    moneyApi.payoutCode(id, otp)
+  )
+
+export const useResendPayoutCode = () =>
+  useMoneyAction((id: string) => moneyApi.resendPayoutCode(id))
+
+export const useCreateMoneyRequest = () =>
+  useMoneyAction((data: CreateRequestInput) => moneyApi.createRequest(data))
+
+export const useDecideMoneyRequest = () =>
+  useMoneyAction(
+    ({
+      id,
+      ...decision
+    }: { id: string } & ({ approve: true } | { approve: false; note: string })) =>
+      decision.approve
+        ? moneyApi.approveRequest(id)
+        : moneyApi.rejectRequest(id, decision.note)
+  )
+
+export const useRunMoneyCheck = () =>
+  useMoneyAction((_: void) => moneyApi.runCheck())
+
+export const useRetryPaymentEvents = () =>
+  useMoneyAction((_: void) => moneyApi.retryEvents())
+
 // ---------------------------------------------------------- announcements --
 
 export function useAnnouncements() {
@@ -241,7 +483,7 @@ export function useUpdateAnnouncement() {
       })
       qc.setQueryData(
         queryKeys.announcements(),
-        (old: Announcement[] | undefined) =>
+        (old: Array<Announcement> | undefined) =>
           old?.map((a) => (a.id === id ? { ...a, ...data } : a))
       )
       return { previous }
@@ -263,7 +505,7 @@ export function useDeleteAnnouncement() {
       })
       qc.setQueryData(
         queryKeys.announcements(),
-        (old: Announcement[] | undefined) => old?.filter((a) => a.id !== id)
+        (old: Array<Announcement> | undefined) => old?.filter((a) => a.id !== id)
       )
       return { previous }
     },
@@ -301,6 +543,20 @@ export function useSetOfficerRole() {
       id: string
       officer_role: "secretary" | "president" | null
     }) => adminsApi.setOffice(id, officer_role),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.admins() }),
+  })
+}
+
+export function useSetSuperAdmin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      is_super_admin,
+    }: {
+      id: string
+      is_super_admin: boolean
+    }) => adminsApi.setSuper(id, is_super_admin),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.admins() }),
   })
 }
@@ -423,7 +679,7 @@ export function useReportSummary() {
 
 // ------------------------------------------------------------------ utils --
 
-type Snapshot = { previous: [readonly unknown[], unknown][] }
+type Snapshot = { previous: Array<[ReadonlyArray<unknown>, unknown]> }
 
 /**
  * Restore whatever the optimistic update overwrote.
@@ -433,7 +689,7 @@ type Snapshot = { previous: [readonly unknown[], unknown][] }
  * what makes rollback work even if the component unmounted mid-flight.
  */
 function rollback(qc: QueryClient, ctx: unknown) {
-  const snapshot = ctx as Snapshot | undefined
+  const snapshot = ctx as Partial<Snapshot> | undefined
   snapshot?.previous?.forEach(([key, data]) =>
     qc.setQueryData(key as never, data as never)
   )
@@ -456,7 +712,7 @@ async function optimisticallyPatchMember(
       data: old.data.map((m: Member) => (m.id === id ? { ...m, ...patch } : m)),
     }
   })
-  return { previous: previous as Snapshot["previous"] }
+  return { previous: previous }
 }
 
 /** The server's row is authoritative — it carries fields the guess could not know. */

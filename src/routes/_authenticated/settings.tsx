@@ -1,12 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useState } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  Delete01Icon,
+  SecurityIcon,
+  Settings01Icon,
+  Shield01Icon,
+  UserAdd01Icon,
+  UserGroupIcon,
+} from "@hugeicons/core-free-icons"
 import { authApi } from "../../lib/api/auth"
 import {
   useAdmins,
   useCreateAdmin,
+  useNotificationPreferences,
   useRevokeAdmin,
   useSetOfficerRole,
-  useNotificationPreferences,
+  useSetSuperAdmin,
   useUpdateNotificationPreferences,
 } from "../../lib/queries"
 import { ApiError } from "../../lib/http"
@@ -24,17 +36,6 @@ import { Button } from "@/components/ui/button"
 import { CardSkeleton } from "@/components/ui/table-skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  Settings01Icon,
-  SecurityIcon,
-  UserGroupIcon,
-  Shield01Icon,
-  UserAdd01Icon,
-  Delete01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
@@ -280,6 +281,30 @@ function AdminsCard({
       }
     )
 
+  const setSuper = useSetSuperAdmin()
+  const handleSetSuper = (admin: AdminProfile) =>
+    setSuper.mutate(
+      { id: admin.id, is_super_admin: !admin.is_super_admin },
+      {
+        onSuccess: (updated) =>
+          showToast(
+            updated.is_super_admin
+              ? `${admin.full_name} is now a super admin.`
+              : `${admin.full_name} is no longer a super admin.`,
+            "success"
+          ),
+        onError: (err) =>
+          showToast(
+            err instanceof ApiError ? err.message : "Failed to change",
+            "error"
+          ),
+      }
+    )
+
+  // What the signed-in admin may do here. The server checks again.
+  const isSuper =
+    admins.find((a) => a.id === user?.id)?.is_super_admin ?? false
+
   const handleRevoke = (admin: AdminProfile) =>
     revokeAdmin.mutate(admin.id, {
       onSuccess: () => showToast(`Revoked ${admin.full_name}.`, "success"),
@@ -297,10 +322,14 @@ function AdminsCard({
           <CardTitle className="text-lg sm:text-xl">Administrators</CardTitle>
           <CardDescription>
             Admin access is granted here — never by editing a member&apos;s
-            role.
+            role. Only a super admin can change it.
           </CardDescription>
         </div>
-        <Button onClick={() => setShowForm(true)} size="sm">
+        <Button
+          onClick={() => setShowForm(true)}
+          size="sm"
+          disabled={!isSuper}
+        >
           <HugeiconsIcon icon={UserAdd01Icon} className="mr-1 h-4 w-4" />
           Add Admin
         </Button>
@@ -350,6 +379,12 @@ function AdminsCard({
                         Office:
                         <select
                           value={a.officer_role ?? ""}
+                          disabled={!isSuper || isSelf}
+                          title={
+                            isSelf
+                              ? "Another super admin must give you an office"
+                              : undefined
+                          }
                           onChange={(e) =>
                             handleSetOffice(
                               a,
@@ -368,16 +403,30 @@ function AdminsCard({
                       </label>
                     </div>
                   </div>
-                  <button
-                    onClick={() => handleRevoke(a)}
-                    disabled={isSelf}
-                    title={
-                      isSelf ? "You cannot revoke yourself" : "Revoke access"
-                    }
-                    className="p-2 text-slate-400 transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <HugeiconsIcon icon={Delete01Icon} className="h-5 w-5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    {isSuper && !isSelf && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs"
+                        disabled={setSuper.isPending}
+                        onClick={() => handleSetSuper(a)}
+                      >
+                        {a.is_super_admin ? "Remove super" : "Make super"}
+                      </Button>
+                    )}
+                    <button
+                      onClick={() => handleRevoke(a)}
+                      disabled={isSelf || !isSuper}
+                      aria-label={`Revoke ${a.full_name}`}
+                      title={
+                        isSelf ? "You cannot revoke yourself" : "Revoke access"
+                      }
+                      className="p-2 text-slate-400 transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <HugeiconsIcon icon={Delete01Icon} className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
               )
             })}

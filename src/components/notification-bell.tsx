@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Notification01Icon } from "@hugeicons/core-free-icons"
@@ -41,6 +41,7 @@ export function NotificationBell() {
     <div className="relative" ref={ref}>
       <button
         onClick={toggle}
+        aria-label={`Notifications, ${unreadCount} unread`}
         className="relative rounded-full p-2 text-muted-foreground transition-all hover:bg-accent active:scale-95"
       >
         <HugeiconsIcon icon={Notification01Icon} className="size-4 sm:size-5" />

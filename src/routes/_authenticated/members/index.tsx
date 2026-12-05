@@ -1,43 +1,44 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { useState, useMemo } from "react"
-import { notificationsApi } from "../../lib/api/notifications"
-import { ApiError } from "../../lib/http"
-import type { Member } from "../../lib/types/auth"
-import type { CreateMemberInput } from "../../lib/types/members"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useMemo, useState } from "react"
 import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../components/data-table"
-import { Button } from "@/components/ui/button"
+import { Bar, BarChart, ResponsiveContainer, XAxis } from "recharts"
+import { HugeiconsIcon } from "@hugeicons/react"
 import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  FilterHorizontalIcon,
+  Megaphone01Icon,
+  PencilEdit01Icon,
+  Search01Icon,
+  Task01Icon,
+  UserAdd01Icon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons"
+import { notificationsApi } from "../../../lib/api/notifications"
+import { ApiError } from "../../../lib/http"
+import { DataTable } from "../../../components/data-table"
+import {
+  useApproveMember,
+  useCreateMember,
   useMembers,
   usePendingApplications,
-  useApproveMember,
   useUpdateMember,
-  useCreateMember,
-} from "../../lib/queries"
+} from "../../../lib/queries"
+import type { dataTableFeatures } from "../../../components/data-table";
+import type { Member } from "../../../lib/types/auth"
+import type { CreateMemberInput } from "../../../lib/types/members"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart"
-import { Bar, BarChart, ResponsiveContainer, XAxis } from "recharts"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  UserAdd01Icon,
-  FilterHorizontalIcon,
-  PencilEdit01Icon,
-  ViewIcon,
-  Task01Icon,
-  Megaphone01Icon,
-  Search01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-  ArrowRight01Icon,
-  ArrowLeft01Icon,
-} from "@hugeicons/core-free-icons"
 
-export const Route = createFileRoute("/_authenticated/members")({
+export const Route = createFileRoute("/_authenticated/members/")({
   component: MembersPage,
 })
 
@@ -62,7 +63,7 @@ function getInitials(name: string): string {
 }
 
 // Membership growth over the last 6 months, from members' created_at.
-function computeGrowth(members: Member[]) {
+function computeGrowth(members: Array<Member>) {
   const groups = new Map<string, number>()
   const now = new Date()
   for (let i = 5; i >= 0; i--) {
@@ -190,12 +191,14 @@ function useMemberColumns(
                 <Link
                   to="/members/$memberId"
                   params={{ memberId: member.id }}
+                  aria-label={`View ${member.full_name}`}
                   className="p-1 text-slate-400 transition-colors hover:text-[#003d9a] sm:p-2 dark:hover:text-[#b2c5ff]"
                 >
                   <HugeiconsIcon icon={ViewIcon} className="h-5 w-5" />
                 </Link>
                 <button
                   onClick={() => onEdit(member)}
+                  aria-label={`Edit ${member.full_name}`}
                   className="p-1 text-slate-400 transition-colors hover:text-[#003d9a] sm:p-2 dark:hover:text-[#b2c5ff]"
                 >
                   <HugeiconsIcon icon={PencilEdit01Icon} className="h-5 w-5" />
@@ -251,7 +254,7 @@ function MembersPage() {
   const createMember = useCreateMember()
   const isPending = (id: string) =>
     (approveMember.isPending && approveMember.variables === id) ||
-    (updateMember.isPending && updateMember.variables?.id === id)
+    (updateMember.isPending && updateMember.variables.id === id)
 
   const columns = useMemberColumns(
     (id) => handleApprove(id),
@@ -300,7 +303,7 @@ function MembersPage() {
 
   const handleUpdateMember = (
     id: string,
-    data: { status?: Member["status"]; member_no?: string }
+    data: { status?: Member["status"] }
   ) =>
     updateMember.mutate(
       { id, data },
@@ -400,7 +403,7 @@ function MembersPage() {
             />
             <span>Status:</span>
           </div>
-          {(["all", "active", "pending", "suspended"] as StatusFilter[]).map(
+          {(["all", "active", "pending", "suspended"] as Array<StatusFilter>).map(
             (status) => (
               <button
                 key={status}
@@ -425,6 +428,7 @@ function MembersPage() {
             <input
               type="text"
               placeholder="Search members..."
+              aria-label="Search members"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-xs font-medium text-[#191c1e] placeholder:text-slate-400 focus:border-[#003d9a] focus:outline-none sm:py-2 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -450,6 +454,7 @@ function MembersPage() {
                 : "No members found"
             }
             rowClassName={(m) => (isPending(m.id) ? "opacity-50" : "")}
+            rowTestId={(m) => `member-row-${m.id}`}
             skeletonWidths={[
               "h-4 w-24",
               "h-8 w-40",
@@ -712,7 +717,8 @@ function CreateMemberModal({
   )
 }
 
-// Edit Member Modal — PATCH /members/:id accepts only status + member_no (§4)
+// Edit Member Modal — PATCH /members/:id accepts only the status. The server
+// gives out member numbers when a member is approved.
 function EditMemberModal({
   member,
   onClose,
@@ -721,15 +727,14 @@ function EditMemberModal({
 }: {
   member: Member
   onClose: () => void
-  onSave: (data: { status?: Member["status"]; member_no?: string }) => void
+  onSave: (data: { status?: Member["status"] }) => void
   onApprove?: () => void
 }) {
   const [status, setStatus] = useState<Member["status"]>(member.status)
-  const [memberNo, setMemberNo] = useState(member.member_no ?? "")
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    onSave({ status, member_no: memberNo || undefined })
+    onSave({ status })
   }
 
   return (
@@ -746,15 +751,9 @@ function EditMemberModal({
             <option value="suspended">Suspended</option>
           </select>
         </Field>
-        <Field label="Member No">
-          <input
-            type="text"
-            value={memberNo}
-            onChange={(e) => setMemberNo(e.target.value)}
-            placeholder="DOMICOOP-0007"
-            className={inputCls}
-          />
-        </Field>
+        <p className="text-sm text-slate-500">
+          Member no: {member.member_no ?? "given when approved"}
+        </p>
         <div className="flex flex-wrap gap-3 pt-2">
           {onApprove && (
             <button
@@ -853,12 +852,14 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div>
-      <label className="mb-1 block text-xs font-semibold text-slate-500">
+    // Wrapping the control in the <label> associates the two, so the field
+    // is reachable by its visible name.
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-slate-500">
         {label}
-      </label>
+      </span>
       {children}
-    </div>
+    </label>
   )
 }
 
@@ -873,7 +874,12 @@ function ModalShell({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-[#0b1326]"
+      >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-bold text-[#191c1e] dark:text-white">
             {title}

@@ -9,13 +9,13 @@ export interface Notification {
 }
 
 export interface NotificationsListResponse {
-  data: Notification[]
-  meta: {
+  data: Array<Notification>
+  meta?: {
     total: number
     page: number
     limit: number
     total_pages: number
-    unread_count: number
+    unread_count?: number
   }
 }
 
@@ -50,7 +50,7 @@ export interface BroadcastNotificationInput {
   title: string
   body: string
   type?: "loan" | "contribution" | "dividend" | "security" | "meeting"
-  member_ids?: string[]
+  member_ids?: Array<string>
   data?: Record<string, string>
   action?: {
     label: string

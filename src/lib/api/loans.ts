@@ -1,13 +1,14 @@
 import { authedRequest } from "../http"
 import type {
+  DisburseResult,
+  GetLoansParams,
   Loan,
   LoanDetail,
+  LoanListResponse,
+  LoanTerms,
+  ProcessLoanInput,
   SignLoanInput,
   SignLoanResponse,
-  ProcessLoanInput,
-  GetLoansParams,
-  LoanListResponse,
-  DisburseResult,
 } from "../types/loans"
 
 export const loansApi = {
@@ -21,6 +22,11 @@ export const loansApi = {
     const query = queryParams.toString() ? `?${queryParams.toString()}` : ""
 
     return authedRequest<LoanListResponse>(`/v1/loans/${query}`)
+  },
+
+  /** The official interest rate and limits. */
+  terms: async (): Promise<LoanTerms> => {
+    return authedRequest<LoanTerms>("/v1/loans/terms")
   },
 
   getDetail: async (id: string): Promise<LoanDetail> => {
@@ -53,6 +59,13 @@ export const loansApi = {
 
   disburse: async (id: string): Promise<DisburseResult> => {
     return authedRequest<DisburseResult>(`/v1/loans/${id}/disburse`, {
+      method: "POST",
+    })
+  },
+
+  /** Ask Paystack what happened to the payout. Never sends money. */
+  checkDisbursement: async (id: string): Promise<DisburseResult> => {
+    return authedRequest<DisburseResult>(`/v1/loans/${id}/disburse/check`, {
       method: "POST",
     })
   },

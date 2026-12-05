@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from "vitest"
-import { authedRequest } from "./http"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ApiError, authedRequest, getFreshToken } from "./http"
 import { session } from "./session"
-import { getStoredAuth, setStoredUser, AUTH_STORAGE_KEY } from "./auth-storage"
+import { AUTH_STORAGE_KEY, getStoredAuth, setStoredUser } from "./auth-storage"
 
 /**
  * Minimal browser storage — vitest runs in node, where neither `window` nor
@@ -31,7 +31,12 @@ describe("session expiry", () => {
 
   beforeEach(async () => {
     store = installLocalStorage()
-    setStoredUser({ id: "a1", email: "admin@x.com", role: "admin", name: "Admin" })
+    setStoredUser({
+      id: "a1",
+      email: "admin@x.com",
+      role: "admin",
+      name: "Admin",
+    })
     await session.setTokens("expired-access", "dead-refresh")
   })
 
@@ -42,12 +47,13 @@ describe("session expiry", () => {
     // the ordinary "I came back the next morning" case.
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        new Response(JSON.stringify({ error: "Invalid or expired token" }), {
-          status: 401,
-          headers: { "content-type": "application/json" },
-        }),
-      ),
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: "Invalid or expired token" }), {
+            status: 401,
+            headers: { "content-type": "application/json" },
+          })
+      )
     )
 
     await expect(authedRequest("/v1/members/me")).rejects.toThrow()
@@ -60,6 +66,124 @@ describe("session expiry", () => {
     // them in while every request 401s: a signed-in-looking app that can do
     // nothing, and cannot recover without clearing site data by hand.
     expect(store.has(AUTH_STORAGE_KEY)).toBe(false)
+    expect(getStoredAuth().isAuthenticated).toBe(false)
+  })
+
+  it("keeps the session when refresh is rate-limited (429)", async () => {
+    // /v1/auth/* is rate-limited per IP across all server instances, so an
+    // office sharing one IP can get a 429 from /refresh. That is not a dead
+    // session — keep the tokens and let the next request try again.
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith("/v1/auth/refresh")
+          ? new Response(JSON.stringify({ error: "Too many requests" }), {
+              status: 429,
+              headers: { "content-type": "application/json" },
+            })
+          : new Response(
+              JSON.stringify({ error: "Invalid or expired token" }),
+              {
+                status: 401,
+                headers: { "content-type": "application/json" },
+              }
+            )
+      )
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const err = await authedRequest("/v1/members/me").catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).status).toBe(429)
+
+    expect(await session.getToken()).toBe("expired-access")
+    expect(await session.getRefreshToken()).toBe("dead-refresh")
+    expect(getStoredAuth().isAuthenticated).toBe(true)
+  })
+
+  it("keeps the session when refresh fails at the network level", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.endsWith("/v1/auth/refresh")
+          ? Promise.reject(new TypeError("offline"))
+          : Promise.resolve(new Response("Unauthorized", { status: 401 }))
+      )
+    )
+
+    const err = await authedRequest("/v1/members/me").catch((e: unknown) => e)
+    expect((err as ApiError).status).toBe(0)
+    expect(await session.getToken()).toBe("expired-access")
+    expect(getStoredAuth().isAuthenticated).toBe(true)
+  })
+})
+
+function jwt(exp: number): string {
+  const b64url = (o: object) =>
+    btoa(JSON.stringify(o))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "")
+  return `${b64url({ alg: "EdDSA" })}.${b64url({ exp })}.sig`
+}
+
+describe("getFreshToken", () => {
+  beforeEach(() => {
+    installLocalStorage()
+    setStoredUser({
+      id: "a1",
+      email: "admin@x.com",
+      role: "admin",
+      name: "Admin",
+    })
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("returns the stored token while it has more than 60 s left", async () => {
+    const token = jwt(Math.floor(Date.now() / 1000) + 600)
+    await session.setTokens(token, "r1")
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+
+    expect(await getFreshToken()).toBe(token)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("refreshes a token that is about to expire", async () => {
+    await session.setTokens(jwt(Math.floor(Date.now() / 1000) + 30), "r1")
+    const fresh = jwt(Math.floor(Date.now() / 1000) + 900)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              access_token: fresh,
+              refresh_token: "r2",
+              expires_in: 900,
+            }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          )
+        )
+      )
+    )
+
+    expect(await getFreshToken()).toBe(fresh)
+    expect(await session.getRefreshToken()).toBe("r2")
+  })
+
+  it("ends the session when the refresh token is rejected", async () => {
+    await session.setTokens(jwt(Math.floor(Date.now() / 1000) - 10), "dead")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response("Invalid or expired refresh token", { status: 401 })
+        )
+      )
+    )
+
+    expect(await getFreshToken()).toBeNull()
     expect(getStoredAuth().isAuthenticated).toBe(false)
   })
 })

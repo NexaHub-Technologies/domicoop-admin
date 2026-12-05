@@ -3,20 +3,23 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
-  DashboardSquare01Icon,
-  UserGroupIcon,
-  MoneySend01Icon,
-  BankIcon,
-  Settings01Icon,
-  Logout01Icon,
   AddCircleIcon,
-  Sun01Icon,
-  Moon02Icon,
+  BankIcon,
   Coins01Icon,
+  DashboardSquare01Icon,
+  Logout01Icon,
   Megaphone01Icon,
+  MoneySend01Icon,
+  Moon02Icon,
+  Settings01Icon,
+  Sun01Icon,
   UserAdd01Icon,
+  UserGroupIcon,
+  Wallet01Icon,
 } from "@hugeicons/core-free-icons"
 
+import { useAuth } from "../providers/auth-provider"
+import { useTheme } from "../providers/theme-provider"
 import {
   Sidebar,
   SidebarContent,
@@ -29,8 +32,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "./ui/sidebar"
-import { useAuth } from "../providers/auth-provider"
-import { useTheme } from "../providers/theme-provider"
 import { Logo } from "./logo"
 
 const navItems = [
@@ -40,6 +41,7 @@ const navItems = [
   { label: "Contributions", path: "/contributions", icon: MoneySend01Icon },
   { label: "Loans", path: "/loans", icon: BankIcon },
   { label: "Dividends", path: "/dividends", icon: Coins01Icon },
+  { label: "Money", path: "/money", icon: Wallet01Icon },
   { label: "Announcements", path: "/announcements", icon: Megaphone01Icon },
   { label: "Settings", path: "/settings", icon: Settings01Icon },
 ]

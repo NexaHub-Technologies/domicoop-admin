@@ -1,20 +1,20 @@
 import {
-  createFileRoute,
   Outlet,
+  createFileRoute,
   redirect,
   useNavigate,
 } from "@tanstack/react-router"
 import { useEffect } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  HelpCircleIcon,
+  Moon02Icon,
+  Search01Icon,
+  Sun01Icon,
+} from "@hugeicons/core-free-icons"
 import { getStoredAuth } from "../lib/auth-storage"
 import { useAuth } from "../providers/auth-provider"
 import { useTheme } from "../providers/theme-provider"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  Search01Icon,
-  HelpCircleIcon,
-  Sun01Icon,
-  Moon02Icon,
-} from "@hugeicons/core-free-icons"
 
 import {
   SidebarInset,
@@ -23,6 +23,7 @@ import {
 } from "../components/ui/sidebar"
 import { AppSidebar } from "../components/app-sidebar"
 import { NotificationBell } from "../components/notification-bell"
+import { PasswordPrompt } from "../components/password-prompt"
 
 export const Route = createFileRoute("/_authenticated")({
   // The session lives in localStorage, so the guard must run on the client.
@@ -113,6 +114,7 @@ function AuthenticatedLayout() {
           </div>
         </main>
       </SidebarInset>
+      <PasswordPrompt />
     </SidebarProvider>
   )
 }

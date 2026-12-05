@@ -1,15 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { useState, useMemo, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { createColumnHelper } from "@tanstack/react-table"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  Download04Icon,
+  FilterHorizontalIcon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons"
 import { ApiError } from "../../lib/http"
-import type {
-  Contribution,
-  UpdateContributionStatusInput,
-} from "../../lib/types/contributions"
 import {
   contributionMemberName,
   contributionMemberNo,
 } from "../../lib/types/contributions"
 import { formatNaira } from "../../lib/money"
+import {
+  useContributions,
+  useUpdateContributionStatus,
+} from "../../lib/queries"
+import { DataTable } from "../../components/data-table"
+import type {
+  Contribution,
+  UpdateContributionStatusInput,
+} from "../../lib/types/contributions"
+import type { dataTableFeatures } from "../../components/data-table";
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,28 +37,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  useContributions,
-  useUpdateContributionStatus,
-} from "../../lib/queries"
-import { createColumnHelper } from "@tanstack/react-table"
-import { DataTable, dataTableFeatures } from "../../components/data-table"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  Download04Icon,
-  FilterHorizontalIcon,
-  Search01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-  ArrowRight01Icon,
-  ArrowLeft01Icon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/contributions")({
   component: ContributionsPage,
 })
 
-type StatusFilter = "all" | "success" | "pending" | "failed" | "abandoned"
+type StatusFilter = "all" | Contribution["payment_status"]
 type ContributionStatus = UpdateContributionStatusInput["status"]
 
 const PAGE_SIZE = 25
@@ -54,6 +55,8 @@ const statusStyles: Record<string, string> = {
   failed: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
   abandoned:
     "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400",
+  reversed:
+    "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
 }
 
 const helper = createColumnHelper<typeof dataTableFeatures, Contribution>()
@@ -134,12 +137,14 @@ function useContributionColumns(onReview: (c: Contribution) => void) {
 }
 
 /**
- * Review a member contribution and confirm its payment outcome.
+ * Review a member contribution.
  *
  * Shows who paid, what period it covers, how the amount splits across the
- * allocation buckets, and the payment trail — then offers the four
- * settlement states. The current status is marked so the admin can see at
- * a glance whether anything still needs doing.
+ * allocation buckets, and the payment trail.
+ *
+ * A payment becomes "success" only when Paystack says the money arrived, or
+ * when two people agree on proof of cash or a bank payment (Money page). All
+ * an admin can do here is give up on a payment that never came.
  */
 function ReviewContributionDialog({
   contribution: c,
@@ -262,42 +267,43 @@ function ReviewContributionDialog({
           </div>
         )}
 
-        <div>
-          <p className="mb-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-            Set status
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                "success",
-                "pending",
-                "failed",
-                "abandoned",
-              ] as ContributionStatus[]
-            ).map((s) => (
-              <button
-                key={s}
-                onClick={() => onSetStatus(s)}
-                disabled={busy || c.payment_status === s}
-                className={`rounded-lg py-2 text-sm font-semibold capitalize transition-colors disabled:opacity-50 ${
-                  s === "success"
-                    ? "bg-green-600 text-white hover:brightness-110"
-                    : s === "failed"
-                      ? "bg-red-600 text-white hover:brightness-110"
-                      : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                } ${c.payment_status === s ? "ring-2 ring-offset-1 ring-[#003d9a]/40" : ""}`}
-              >
-                {busy ? "Saving…" : s}
-              </button>
-            ))}
-          </div>
-          {c.payment_status !== "pending" && c.payment_status !== "failed" && (
-            <p className="mt-2 text-xs text-slate-400">
-              Current status is {c.payment_status} — changing it should be
-              deliberate.
+        {c.payment_status === "pending" ? (
+          <div>
+            <p className="mb-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+              The money never came?
             </p>
-          )}
-        </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(["failed", "abandoned"] as Array<ContributionStatus>).map(
+                (s) => (
+                  <button
+                    key={s}
+                    onClick={() => onSetStatus(s)}
+                    disabled={busy}
+                    className={`rounded-lg py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${
+                      s === "failed"
+                        ? "bg-red-600 text-white hover:brightness-110"
+                        : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {busy ? "Saving…" : `Mark ${s}`}
+                  </button>
+                )
+              )}
+            </div>
+            <p className="mt-2 text-xs text-slate-400">
+              It becomes a success by itself when Paystack confirms the money.
+              For cash or a bank payment, make a request on the Money page.
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400">
+            {c.payment_status === "success"
+              ? "This money is in the ledger. To undo it, make an “Undo a payment” request on the Money page."
+              : c.payment_status === "reversed"
+                ? "This payment was sent back or undone, and no longer counts."
+                : "This payment did not go through. If the money arrives later, it is counted by itself."}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -341,7 +347,7 @@ function ContributionsPage() {
 
   const updateStatus = useUpdateContributionStatus()
   const isPending = (id: string) =>
-    updateStatus.isPending && updateStatus.variables?.id === id
+    updateStatus.isPending && updateStatus.variables.id === id
 
   // status/year filters reset to page 1
   useEffect(() => {
@@ -449,7 +455,7 @@ function ContributionsPage() {
             Contributions
           </h2>
           <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
-            Review member contributions and confirm payment outcomes.
+            What members have paid, and where each payment went.
           </p>
         </div>
         <Button
@@ -476,7 +482,8 @@ function ContributionsPage() {
               "pending",
               "failed",
               "abandoned",
-            ] as StatusFilter[]
+              "reversed",
+            ] as Array<StatusFilter>
           ).map((s) => (
             <button
               key={s}
@@ -491,6 +498,7 @@ function ContributionsPage() {
             </button>
           ))}
           <select
+            aria-label="Year"
             value={year}
             onChange={(e) =>
               setYear(e.target.value === "" ? "" : Number(e.target.value))
@@ -512,6 +520,7 @@ function ContributionsPage() {
             <input
               type="text"
               placeholder="Search member…"
+              aria-label="Search member"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -530,6 +539,7 @@ function ContributionsPage() {
               loading={loading}
               error={error}
               emptyMessage="No contributions found"
+              rowTestId={(c) => `contribution-row-${c.id}`}
               rowClassName={(c) => (isPending(c.id) ? "opacity-50" : "")}
               skeletonWidths={[
                 "h-8 w-36",

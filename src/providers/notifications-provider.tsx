@@ -1,15 +1,16 @@
 import {
   createContext,
+  useCallback,
   useContext,
-  useState,
   useEffect,
   useRef,
-  useCallback,
+  useState,
 } from "react"
 import { notificationsApi } from "../lib/api/notifications"
-import { session } from "../lib/session"
-import { NotificationSocket, type NotificationFrame } from "../lib/ws"
+import { getFreshToken } from "../lib/http"
+import {  NotificationSocket } from "../lib/ws"
 import { useAuth } from "./auth-provider"
+import type {NotificationFrame} from "../lib/ws";
 
 export interface LiveNotification {
   id: string
@@ -22,7 +23,7 @@ export interface LiveNotification {
 }
 
 interface NotificationsContextType {
-  notifications: LiveNotification[]
+  notifications: Array<LiveNotification>
   unreadCount: number
   markAllRead: () => Promise<void>
   refresh: () => Promise<void>
@@ -40,14 +41,16 @@ export function NotificationsProvider({
   children: React.ReactNode
 }) {
   const { isAuthenticated } = useAuth()
-  const [notifications, setNotifications] = useState<LiveNotification[]>([])
+  const [notifications, setNotifications] = useState<Array<LiveNotification>>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const socketRef = useRef<NotificationSocket | null>(null)
 
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return
     try {
-      const res = await notificationsApi.getMyNotifications({ limit: MAX_ITEMS })
+      const res = await notificationsApi.getMyNotifications({
+        limit: MAX_ITEMS,
+      })
       setNotifications(
         res.data.map((n) => ({
           id: n.id,
@@ -57,9 +60,11 @@ export function NotificationsProvider({
           read: n.read,
           created_at: n.created_at,
           action: null,
-        })),
+        }))
       )
-      setUnreadCount(res.meta?.unread_count ?? res.data.filter((n) => !n.read).length)
+      setUnreadCount(
+        res.meta?.unread_count ?? res.data.filter((n) => !n.read).length
+      )
     } catch {
       // inbox is best-effort; live frames still work
     }
@@ -100,13 +105,17 @@ export function NotificationsProvider({
             action: frame.action ?? null,
           },
           ...prev,
-        ].slice(0, MAX_ITEMS),
+        ].slice(0, MAX_ITEMS)
       )
       setUnreadCount((c) => c + 1)
     }
 
-    const socket = new NotificationSocket(() => session.getToken(), {
+    // getFreshToken refreshes a near-expired token before each (re)connect.
+    // Frames sent while the socket was down are lost, so every (re)connect
+    // re-reads the inbox and unread count.
+    const socket = new NotificationSocket(getFreshToken, {
       onNotification,
+      onConnected: () => void refresh(),
     })
     socketRef.current = socket
     void socket.connect()
@@ -130,7 +139,7 @@ export function useNotifications() {
   const ctx = useContext(NotificationsContext)
   if (ctx === undefined) {
     throw new Error(
-      "useNotifications must be used within a NotificationsProvider",
+      "useNotifications must be used within a NotificationsProvider"
     )
   }
   return ctx

@@ -1,31 +1,31 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
-import { useState, useMemo } from "react"
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { useMemo, useState } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
 import {
-  useRegistrationWindows,
-  useRegistrationApplications,
-  useCreateRegistrationWindow,
-  useUpdateRegistrationWindow,
-  useOpenRegistrationWindow,
-  useCloseRegistrationWindow,
+  CancelSquareIcon,
+  CheckmarkCircle02Icon,
+  PencilEdit01Icon,
+  UserAdd01Icon,
+} from "@hugeicons/core-free-icons"
+import {
   useApproveMember,
+  useCloseRegistrationWindow,
+  useCreateRegistrationWindow,
+  useOpenRegistrationWindow,
+  useRegistrationApplications,
+  useRegistrationWindows,
+  useUpdateRegistrationWindow,
 } from "../../lib/queries"
 import { ApiError } from "../../lib/http"
 import { formatNaira } from "../../lib/money"
 import type {
-  RegistrationWindow,
   CreateRegistrationWindowInput,
+  RegistrationWindow,
 } from "../../lib/types/registration"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CardSkeleton } from "@/components/ui/table-skeleton"
-import { HugeiconsIcon } from "@hugeicons/react"
-import {
-  UserAdd01Icon,
-  CheckmarkCircle02Icon,
-  CancelSquareIcon,
-  PencilEdit01Icon,
-} from "@hugeicons/core-free-icons"
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -537,7 +537,7 @@ function ApplicantsTable({
   )
 }
 
-function PastWindowsTable({ windows }: { windows: RegistrationWindow[] }) {
+function PastWindowsTable({ windows }: { windows: Array<RegistrationWindow> }) {
   return (
     <div className="space-y-3">
       <h3 className="text-sm font-bold tracking-wider text-slate-500 uppercase">
@@ -610,6 +610,8 @@ function WindowFormModal({
     String(w?.max_monthly_subscription ?? 50000)
   )
   const [error, setError] = useState<string | null>(null)
+  // People may already be paying the fee they were shown.
+  const feesFixed = !!w && w.state !== "draft"
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -698,6 +700,7 @@ function WindowFormModal({
                 type="number"
                 min={0}
                 value={registrationFee}
+                disabled={feesFixed}
                 onChange={(e) => setRegistrationFee(e.target.value)}
                 className={inputCls}
               />
@@ -707,6 +710,7 @@ function WindowFormModal({
                 type="number"
                 min={0}
                 value={socialFee}
+                disabled={feesFixed}
                 onChange={(e) => setSocialFee(e.target.value)}
                 className={inputCls}
               />
@@ -732,6 +736,13 @@ function WindowFormModal({
           </div>
 
           {error && <p className="text-sm text-red-500">{error}</p>}
+
+          {feesFixed && (
+            <p className="text-xs text-slate-400">
+              The fees cannot change once registration has opened. To change
+              them, close this intake and make a new one.
+            </p>
+          )}
 
           <p className="text-xs text-slate-400">
             New intakes are created as a draft — applicants see nothing until

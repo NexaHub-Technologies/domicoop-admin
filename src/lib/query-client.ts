@@ -46,9 +46,26 @@ export const queryKeys = {
   loans: (page: number, status?: string) =>
     ["loans", page, status ?? "all"] as const,
   loanDetail: (id: string) => ["loan", id] as const,
+  loanTerms: () => ["loan-terms"] as const,
   contributions: (page: number, year?: number) =>
     ["contributions", page, year ?? "all"] as const,
   dividends: (year: number) => ["dividends", year] as const,
+  dividendStatus: () => ["dividends", "status"] as const,
+  dividendRuns: () => ["dividends", "runs"] as const,
+  dividendRun: (id: string) => ["dividends", "runs", id] as const,
+  moneySummary: () => ["money", "summary"] as const,
+  moneySettings: () => ["money", "settings"] as const,
+  moneyCases: (status: string, page: number) =>
+    ["money", "cases", status, page] as const,
+  moneyPayouts: (status: string, page: number) =>
+    ["money", "payouts", status, page] as const,
+  moneyRequests: (status: string, page: number) =>
+    ["money", "requests", status, page] as const,
+  trialBalance: () => ["money", "trial-balance"] as const,
+  ledgerEntries: (filter: object) =>
+    ["money", "ledger", "entries", filter] as const,
+  moneyChecks: () => ["money", "checks"] as const,
+  memberBalances: (id: string) => ["money", "member", id] as const,
   announcements: () => ["announcements"] as const,
   admins: () => ["admins"] as const,
   registrationWindows: () => ["registration", "windows"] as const,

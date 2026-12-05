@@ -1,26 +1,35 @@
 import {
+  Link,
   createFileRoute,
   redirect,
-  Link,
   useRouter,
 } from "@tanstack/react-router"
-import { useAuth } from "../providers/auth-provider"
 import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
-  Mail01Icon,
+  AlertCircleIcon,
+  ArrowRight01Icon,
+  CheckmarkCircle02Icon,
   LockKeyIcon,
+  Mail01Icon,
+  RefreshIcon,
   ViewIcon,
   ViewOffIcon,
-  ArrowRight01Icon,
-  RefreshIcon,
-  AlertCircleIcon,
 } from "@hugeicons/core-free-icons"
-import { AuthLayout, AuthField, authInputCls } from "../components/auth-layout"
+import { useAuth } from "../providers/auth-provider"
+import { AuthField, AuthLayout, authInputCls } from "../components/auth-layout"
 import { getStoredAuth } from "../lib/auth-storage"
+
+interface LoginSearch {
+  /** Set after a successful password reset, to show a confirmation notice. */
+  reset?: boolean
+}
 
 export const Route = createFileRoute("/login")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    reset: search.reset === true || search.reset === "true" ? true : undefined,
+  }),
   beforeLoad: () => {
     if (getStoredAuth().isAuthenticated) {
       throw redirect({ to: "/dashboard" })
@@ -37,15 +46,21 @@ function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState("")
+  // Accounts migrated from the old auth provider have no password until they reset it, so
+  // a 401 may just mean "first sign-in since the upgrade".
+  const [showFirstSignInHint, setShowFirstSignInHint] = useState(false)
+  const { reset } = Route.useSearch()
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     setError("")
+    setShowFirstSignInHint(false)
     const result = await login(email, password)
     if (result.ok) {
       router.navigate({ to: "/dashboard" })
     } else {
       setError(result.error ?? "Invalid credentials.")
+      setShowFirstSignInHint(result.status === 401)
     }
   }
 
@@ -65,13 +80,42 @@ function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">
+        {reset && !error && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-[#e6a93b]/30 bg-[#e6a93b]/10 px-3 py-2.5 text-sm text-foreground"
+          >
+            <HugeiconsIcon
+              icon={CheckmarkCircle02Icon}
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#b7801f] dark:text-[#e6a93b]"
+            />
+            <span>Password set. Sign in with your new password.</span>
+          </div>
+        )}
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+          >
             <HugeiconsIcon
               icon={AlertCircleIcon}
               className="mt-0.5 h-4 w-4 shrink-0"
             />
-            <span>{error}</span>
+            <div className="space-y-1">
+              <p>{error}</p>
+              {showFirstSignInHint && (
+                <p className="text-foreground">
+                  First sign-in since the system upgrade?{" "}
+                  <Link
+                    to="/forgot-password"
+                    search={{ email: email || undefined }}
+                    className="font-semibold text-[#2f6be0] hover:underline"
+                  >
+                    Set your password
+                  </Link>
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -100,6 +144,7 @@ function LoginPage() {
           trailing={
             <Link
               to="/forgot-password"
+              search={{ email: email || undefined }}
               className="text-xs font-semibold text-[#2f6be0] hover:underline"
             >
               Forgot password?

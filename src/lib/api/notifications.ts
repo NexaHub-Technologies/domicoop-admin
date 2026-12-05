@@ -1,11 +1,11 @@
 import { authedRequest } from "../http"
 import type {
-  NotificationsListResponse,
-  GetNotificationsParams,
-  NotificationPreferences,
-  UpdateNotificationPreferencesInput,
   BroadcastNotificationInput,
   BroadcastResponse,
+  GetNotificationsParams,
+  NotificationPreferences,
+  NotificationsListResponse,
+  UpdateNotificationPreferencesInput,
 } from "../types/notifications"
 
 export const notificationsApi = {

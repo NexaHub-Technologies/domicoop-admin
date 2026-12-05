@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { Logo } from "./logo"
 
 // The four pillars of the cooperative, rendered as passbook ledger lines.
-const PILLARS: { label: string; note: string }[] = [
+const PILLARS: Array<{ label: string; note: string }> = [
   { label: "Members", note: "enrolment & standing" },
   { label: "Contributions", note: "monthly savings" },
   { label: "Loans", note: "credit & disbursement" },

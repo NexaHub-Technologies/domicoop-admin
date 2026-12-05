@@ -7,8 +7,8 @@ import type {
 
 export const adminsApi = {
   // GET /admins → array of admins
-  list: async (): Promise<AdminProfile[]> => {
-    return authedRequest<AdminProfile[]>("/v1/admins")
+  list: async (): Promise<Array<AdminProfile>> => {
+    return authedRequest<Array<AdminProfile>>("/v1/admins")
   },
 
   // POST /admins → 201 { id, email, full_name }
@@ -33,6 +33,17 @@ export const adminsApi = {
     return authedRequest<AdminProfile>(`/v1/admins/${id}/office`, {
       method: "PATCH",
       body: { officer_role },
+    })
+  },
+
+  /** Super admins only. The last super admin cannot be removed. */
+  setSuper: async (
+    id: string,
+    is_super_admin: boolean
+  ): Promise<AdminProfile> => {
+    return authedRequest<AdminProfile>(`/v1/admins/${id}/super`, {
+      method: "PATCH",
+      body: { is_super_admin },
     })
   },
 

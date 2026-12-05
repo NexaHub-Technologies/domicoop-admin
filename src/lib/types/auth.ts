@@ -7,6 +7,22 @@ export interface ResetPasswordInput {
   email: string
 }
 
+/** POST /v1/auth/reset-password — the same answer for any address. */
+export interface ResetPasswordResponse {
+  message: string
+}
+
+/** POST /v1/auth/confirm-reset — the 6-digit code emailed by reset-password. */
+export interface ConfirmResetInput {
+  email: string
+  otp: string
+  password: string
+}
+
+export interface ConfirmResetResponse {
+  success: true
+}
+
 // ResendVerificationInput was removed alongside authApi.resendVerification:
 // it targeted POST /v1/auth/resend-verification, which the server has never
 // implemented. Re-add both together if that endpoint is ever built.
@@ -38,7 +54,7 @@ export interface AuthResponse {
 
 export interface Member {
   id: string
-  member_no: string
+  member_no: string | null
   email: string
   full_name: string
   phone: string
@@ -68,6 +84,8 @@ export interface Member {
   signature_url?: string | null
   registration_window_id?: string | null
   registration_fee_paid?: boolean
+  /** Set when two people agreed this member may join without paying. */
+  registration_fee_waived_at?: string | null
   registration_paid_at?: string | null
   registration_ref?: string | null
 }

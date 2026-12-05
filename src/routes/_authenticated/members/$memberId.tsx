@@ -1,17 +1,23 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
-import { useMember, useMemberStatement } from "../../../lib/queries"
-import type { StatementEntry } from "../../../lib/types/members"
-import { formatNaira } from "../../../lib/money"
-import { Skeleton } from "@/components/ui/skeleton"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   ArrowLeft01Icon,
-  UserRemove01Icon,
-  MoneySend01Icon,
   BankIcon,
-  Gif01Icon,
+  MoneySend01Icon,
+  UserRemove01Icon,
 } from "@hugeicons/core-free-icons"
+import {
+  useMember,
+  useMemberBalances,
+  useMemberStatement,
+} from "../../../lib/queries"
+import { formatNaira } from "../../../lib/money"
+import type {
+  MemberStatement,
+  StatementEntry,
+} from "../../../lib/types/members"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export const Route = createFileRoute("/_authenticated/members/$memberId")({
   component: MemberDetailPage,
@@ -33,9 +39,33 @@ function formatEntryAmount(entry: StatementEntry): string {
 
 const entryIcon: Record<StatementEntry["type"], typeof MoneySend01Icon> = {
   contribution: MoneySend01Icon,
-  repayment: MoneySend01Icon,
   loan: BankIcon,
-  dividend: Gif01Icon,
+}
+
+/** Contributions and loan applications of the year, newest first. */
+function statementEntries(s: MemberStatement | null): Array<StatementEntry> {
+  if (!s) return []
+  const entries: Array<StatementEntry> = [
+    ...s.contributions.items.map((c) => ({
+      id: c.id,
+      type: "contribution" as const,
+      description: `Contribution for ${c.month}`,
+      amount: Number(c.amount),
+      date: c.created_at,
+      status: c.payment_status,
+    })),
+    ...s.loans.items
+      .filter((l) => new Date(l.created_at).getFullYear() === s.year)
+      .map((l) => ({
+        id: l.id,
+        type: "loan" as const,
+        description: `${l.type.charAt(0).toUpperCase()}${l.type.slice(1)} loan`,
+        amount: Number(l.amount_approved ?? l.amount_requested),
+        date: l.created_at,
+        status: l.status.replace(/_/g, " "),
+      })),
+  ]
+  return entries.sort((a, b) => b.date.localeCompare(a.date))
 }
 
 function MemberDetailPage() {
@@ -46,9 +76,11 @@ function MemberDetailPage() {
 
   const memberQuery = useMember(memberId)
   const statementQuery = useMemberStatement(memberId, year)
+  const balances = useMemberBalances(memberId).data ?? null
 
   const member = memberQuery.data ?? null
   const statement = statementQuery.data ?? null
+  const entries = statementEntries(statement)
   const loading = memberQuery.isPending
   const notFound =
     (memberQuery.error as { status?: number } | null)?.status === 404
@@ -237,9 +269,29 @@ function MemberDetailPage() {
               <div className="space-y-1">
                 <DetailRow
                   label="Fees"
-                  value={member.registration_fee_paid ? "Paid" : "Unpaid"}
+                  value={
+                    member.registration_fee_paid
+                      ? "Paid"
+                      : member.registration_fee_waived_at
+                        ? "Waived"
+                        : "Unpaid"
+                  }
                   bold
                 />
+                {!member.registration_fee_paid &&
+                  !member.registration_fee_waived_at && (
+                    <Link
+                      to="/money"
+                      search={{
+                        tab: "requests",
+                        request: "fee_waiver",
+                        member: member.id,
+                      }}
+                      className="inline-block py-2 text-sm font-semibold text-[#003d9a] hover:underline dark:text-[#b2c5ff]"
+                    >
+                      Ask to waive the fee
+                    </Link>
+                  )}
                 {member.registration_paid_at && (
                   <DetailRow
                     label="Paid On"
@@ -276,18 +328,42 @@ function MemberDetailPage() {
         <div className="space-y-6 lg:col-span-2">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <StatCard
-              label="Total Contributions"
-              value={formatNaira(statement?.summary.total_contributions ?? 0)}
+              label={`Contributions (${year})`}
+              value={formatNaira(statement?.contributions.total ?? 0)}
             />
             <StatCard
-              label="Total Loans"
-              value={formatNaira(statement?.summary.total_loans ?? 0)}
+              label="Active Loans"
+              value={String(statement?.loans.active ?? 0)}
             />
             <StatCard
-              label="Dividends Earned"
-              value={formatNaira(statement?.summary.total_dividends ?? 0)}
+              label="Outstanding Balance"
+              value={formatNaira(statement?.loans.outstanding_balance ?? 0)}
             />
           </div>
+
+          {balances && (
+            <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-700 dark:bg-[#0b1326]">
+              <h3 className="mb-4 text-lg font-bold text-[#191c1e] dark:text-white">
+                Held by the cooperative
+              </h3>
+              <DetailRow label="Savings" value={formatNaira(balances.savings)} />
+              <DetailRow label="Shares" value={formatNaira(balances.shares)} />
+              <DetailRow label="Deposit" value={formatNaira(balances.deposit)} />
+              {balances.dividends > 0 && (
+                <DetailRow
+                  label="Dividends to be paid"
+                  value={formatNaira(balances.dividends)}
+                />
+              )}
+              {balances.owed_back > 0 && (
+                <DetailRow
+                  label="Money to give back"
+                  value={formatNaira(balances.owed_back)}
+                  bold
+                />
+              )}
+            </div>
+          )}
 
           {/* Statement / Activity */}
           <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-700 dark:bg-[#0b1326]">
@@ -307,9 +383,9 @@ function MemberDetailPage() {
                 ))}
               </select>
             </div>
-            {statement && statement.transactions.length > 0 ? (
+            {entries.length > 0 ? (
               <div className="space-y-4">
-                {statement.transactions.map((entry) => (
+                {entries.map((entry) => (
                   <div
                     key={entry.id}
                     className="flex items-center gap-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50"
