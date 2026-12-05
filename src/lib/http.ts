@@ -53,6 +53,7 @@ export async function request<T>(
   }
 
   const isFormData = body instanceof FormData
+  const hasBody = body !== undefined
 
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -62,11 +63,11 @@ export async function request<T>(
     res = await fetch(`${BASE_URL}${path}`, {
       method,
       headers: {
-        ...(isFormData ? {} : { "Content-Type": "application/json" }),
+        ...(!isFormData && hasBody ? { "Content-Type": "application/json" } : {}),
         ...customHeaders,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : hasBody ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
   } catch (err) {
